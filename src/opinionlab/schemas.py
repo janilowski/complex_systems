@@ -1,0 +1,414 @@
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+OpinionBin = Literal[-2, -1, 0, 1, 2]
+OpinionNorm = Literal[-1.0, -0.5, 0.0, 0.5, 1.0]
+NodeId = Annotated[int, Field(ge=0)]
+ModelFamily = Literal["deffuant", "hk", "baumann", "llm"]
+ProtocolMode = Literal["matched_exposure", "native_dynamics"]
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class TopicSpec(StrictModel):
+    topic_id: str
+    statement: str
+    language: str
+    topic_type: Literal["factual", "normative"]
+    positive_pole: str
+    negative_pole: str
+    ground_truth: bool | None = None
+    framing_id: str
+
+
+class Seeds(StrictModel):
+    network: int
+    initialization: int
+    interaction: int
+    llm: int
+
+
+class AgentSpec(StrictModel):
+    agent_id: NodeId
+    persona_id: str
+    initial_bin: OpinionBin
+    initial_norm: float = Field(ge=-1, le=1)
+    initial_raw: float | None = None
+    block_id: int | None = None
+
+    @model_validator(mode="after")
+    def check_opinions(self) -> Self:
+        if self.initial_norm != self.initial_bin / 2:
+            raise ValueError("initial_norm must equal initial_bin / 2")
+        return self
+
+
+class EdgeSpec(StrictModel):
+    source: NodeId
+    target: NodeId
+
+
+class ExposureSpec(EdgeSpec):
+    event_id: int = Field(ge=1)
+    sweep: int = Field(ge=1)
+    event_in_sweep: int = Field(ge=0)
+
+
+class Scenario(StrictModel):
+    schema_version: str
+    scenario_id: str
+    topic: TopicSpec
+    n_agents: int = Field(gt=1)
+    n_sweeps: int = Field(gt=0)
+    exposures_per_sweep: int = Field(ge=0)
+    network_type: Literal["ER", "WS", "SBM"]
+    network_params: dict
+    initialization_type: str
+    interaction_policy: str
+    seeds: Seeds
+    agents: list[AgentSpec]
+    edges: list[EdgeSpec]
+    schedule: list[ExposureSpec]
+
+    @model_validator(mode="after")
+    def check_structure(self) -> Self:
+        if len(self.agents) != self.n_agents:
+            raise ValueError("agents count must equal n_agents")
+        if {a.agent_id for a in self.agents} != set(range(self.n_agents)):
+            raise ValueError("agent IDs must be unique and cover 0..n_agents-1")
+        edges = set()
+        for edge in self.edges:
+            if max(edge.source, edge.target) >= self.n_agents:
+                raise ValueError("edge references an unknown agent")
+            pair = tuple(sorted((edge.source, edge.target)))
+            if edge.source == edge.target or pair in edges:
+                raise ValueError("self-loops and duplicate edges are forbidden")
+            edges.add(pair)
+        ids = [event.event_id for event in self.schedule]
+        if len(set(ids)) != len(ids) or ids != sorted(ids):
+            raise ValueError("event IDs must be unique and increasing")
+        positions = []
+        for event in self.schedule:
+            if tuple(sorted((event.source, event.target))) not in edges:
+                raise ValueError("contact must follow a stored edge")
+            positions.append((event.sweep, event.event_in_sweep))
+        expected = [
+            (sweep, index)
+            for sweep in range(1, self.n_sweeps + 1)
+            for index in range(self.exposures_per_sweep)
+        ]
+        if positions != expected:
+            raise ValueError("schedule must contain ordered exposures for every sweep")
+        return self
+
+
+class DeffuantParameters(StrictModel):
+    epsilon: float = Field(gt=0)
+    mu: float = Field(ge=0, le=0.5)
+
+
+class HKParameters(StrictModel):
+    epsilon: float = Field(gt=0)
+    update_mode: Literal["synchronous"] = "synchronous"
+
+
+class BaumannParameters(StrictModel):
+    K: float = Field(ge=0)
+    alpha: float = Field(ge=0)
+    beta: float = Field(ge=0)
+    dt: float = Field(gt=0)
+    integration_steps: int = Field(gt=0)
+    activity: list[Annotated[float, Field(ge=0, le=1)]] | None = None
+    m: int | None = Field(default=None, gt=0)
+    reciprocity: float | None = Field(default=None, ge=0, le=1)
+
+
+class LLMParameters(StrictModel):
+    temperature: float = Field(ge=0)
+    top_p: float | None = Field(default=None, gt=0, le=1)
+    max_output_tokens: int | None = Field(default=None, gt=0)
+    frequency_penalty: float | None = None
+    memory_type: Literal["cumulative", "reflective"]
+    memory_policy: str
+    max_events: int = Field(gt=0)
+    include_own_messages: bool
+    persona_condition: str
+
+
+class ModelConfig(StrictModel):
+    model_family: ModelFamily
+    model_variant: str
+    protocol_mode: ProtocolMode
+    parameters: dict
+    implementation_version: str
+
+    @model_validator(mode="after")
+    def check_parameters(self) -> Self:
+        parameter_model = {
+            "deffuant": DeffuantParameters,
+            "hk": HKParameters,
+            "baumann": BaumannParameters,
+            "llm": LLMParameters,
+        }[self.model_family]
+        validated = parameter_model.model_validate(self.parameters)
+        self.parameters = validated.model_dump()
+        return self
+
+
+class RunManifest(StrictModel):
+    schema_version: str
+    run_id: str
+    scenario_id: str
+    model: ModelConfig
+    repetition_id: int = Field(ge=0)
+    execution_id: str
+    status: Literal["running", "completed", "failed", "interrupted"]
+    started_at: str
+    finished_at: str | None = None
+    git_commit: str
+    python_version: str
+    package_versions: dict[str, str]
+    scenario_hash: str
+    model_config_hash: str
+    prompt_hashes: dict[str, str]
+    provider: str | None = None
+    provider_model: str | None = None
+    model_revision: str | None = None
+    llm_seed_supported: bool | None = None
+
+
+class InteractionResult(StrictModel):
+    """Wynik pojedynczej próby kontaktu source -> target."""
+
+    run_id: str
+    scenario_id: str
+
+    event_id: int = Field(ge=1)
+    sweep: int = Field(ge=1)
+
+    source: NodeId
+    target: NodeId
+
+    source_pre_norm: OpinionNorm
+    target_pre_norm: OpinionNorm
+
+    source_pre_raw: float | None = None
+    target_pre_raw: float | None = None
+
+    exposure_delivered: bool
+
+    # None dla modeli bez bounded confidence.
+    confidence_compatible: bool | None = None
+
+    # Referencje do zapisanych wypowiedzi LLM.
+    message_id: str | None = None
+    response_id: str | None = None
+
+    status: Literal["ok", "skipped", "failed"]
+    error_code: str | None = None
+
+    @model_validator(mode="after")
+    def check_contact(self) -> Self:
+        if self.source == self.target:
+            raise ValueError("self-contact is forbidden")
+
+        if self.status == "ok" and not self.exposure_delivered:
+            raise ValueError("successful interaction requires delivery")
+
+        if self.status == "skipped" and self.exposure_delivered:
+            raise ValueError("skipped interaction cannot be delivered")
+
+        if self.status == "failed" and not self.error_code:
+            raise ValueError("failed interaction requires error_code")
+
+        if self.status != "failed" and self.error_code is not None:
+            raise ValueError("error_code is only allowed for failure")
+
+        return self
+
+
+class AgentUpdate(StrictModel):
+    """Pojedyncza wykonana aktualizacja stanu agenta."""
+
+    update_type: Literal["single"] = "single"
+
+    update_id: str = Field(min_length=1)
+    run_id: str
+    scenario_id: str
+
+    sweep: int = Field(ge=1)
+
+    update_index: int = Field(ge=0)
+
+    agent_id: NodeId
+
+    trigger_event_ids: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list)
+
+    pre_raw: float | None = None
+    post_raw: float | None = None
+
+    pre_norm: OpinionNorm
+    post_norm: OpinionNorm
+
+    update_rule: str = Field(min_length=1)
+
+    model_time: float | None = Field(default=None, ge=0)
+    integration_step: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def check_update(self) -> Self:
+        if (self.pre_raw is None) != (self.post_raw is None):
+            raise ValueError("pre_raw and post_raw must both be present or absent")
+
+        if len(self.trigger_event_ids) != len(set(self.trigger_event_ids)):
+            raise ValueError("trigger_event_ids contains duplicates")
+
+        if (self.model_time is None) != (self.integration_step is None):
+            raise ValueError("model_time and integration_step must be set together")
+
+        return self
+
+
+class BatchUpdate(AgentUpdate):
+    """Aktualizacja agenta ze wspólnego stanu rundy."""
+
+    update_type: Literal["batch"] = "batch"
+
+    batch_id: str = Field(min_length=1)
+
+    reference_sweep: int = Field(ge=0)
+
+    compatible_sources: list[NodeId] = Field(default_factory=list)
+
+    aggregation_policy: Literal[
+        "unique_sources",
+        "repeated_exposures",
+        "all_network_neighbors",
+    ] = "unique_sources"
+
+    @model_validator(mode="after")
+    def check_batch(self) -> Self:
+        if self.reference_sweep != self.sweep - 1:
+            raise ValueError("batch must use previous sweep as input")
+
+        if self.agent_id in self.compatible_sources:
+            raise ValueError("compatible_sources must exclude the updated agent")
+
+        if len(self.compatible_sources) != len(set(self.compatible_sources)):
+            raise ValueError("compatible_sources contains duplicates")
+
+        return self
+
+
+class OpinionSnapshot(StrictModel):
+    run_id: str
+    scenario_id: str
+
+    sweep: int = Field(ge=0)
+    agent_id: int = Field(ge=0)
+
+    opinion_bin: OpinionBin
+    opinion_norm: float = Field(ge=-1, le=1)
+
+    opinion_raw: float | None = None
+
+    observation_method: Literal[
+        "initial_assignment",
+        "classic_quantizer",
+        "llm_self_report",
+        "frozen_classifier",
+    ]
+
+    last_update_event_id: int | None = None
+
+    exposures_received_total: int = Field(ge=0)
+    updates_applied_total: int = Field(ge=0)
+    opinion_changes_total: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_opinion(self) -> Self:
+        if self.opinion_norm != self.opinion_bin / 2:
+            raise ValueError("opinion_norm must equal opinion_bin / 2")
+        return self
+
+
+class LLMMessage(StrictModel):
+    message_id: str
+    run_id: str
+    event_id: int
+
+    agent_id: int
+    message_type: Literal["utterance", "reaction", "memory_summary"]
+
+    text: str
+    stance_self_reported: OpinionBin | None = None
+    stance_classified: OpinionBin | None = None
+
+    classifier_id: str | None = None
+    classifier_version: str | None = None
+
+
+class LLMCall(StrictModel):
+    call_id: str
+    run_id: str
+    event_id: int
+
+    agent_id: int
+    call_purpose: Literal["speaker", "listener", "classifier", "memory_update"]
+
+    provider: str
+    model_id: str
+    model_revision: str | None = None
+
+    temperature: float = Field(ge=0)
+    seed_requested: int | None = None
+
+    prompt_text: str
+    prompt_hash: str
+    response_text: str
+
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cached_input_tokens: int | None = None
+
+    latency_ms: float | None = None
+    retry_count: int = Field(ge=0)
+
+    provider_request_id: str | None = None
+    status: Literal["ok", "failed"]
+
+
+class MetricRow(StrictModel):
+    run_id: str
+    scenario_id: str
+    sweep: int = Field(ge=0)
+    metric_name: str
+    metric_value: float | None
+    metric_version: str
+    scope: Literal["population", "network", "interaction"]
+    unit: str
+    n_valid_agents: int = Field(ge=0)
+
+
+def validate_snapshots(
+    snapshots: list[OpinionSnapshot], scenario: Scenario, manifest: RunManifest
+) -> None:
+    keys = set()
+    for row in snapshots:
+        if row.run_id != manifest.run_id or row.scenario_id != scenario.scenario_id:
+            raise ValueError("snapshot belongs to another run or scenario")
+        if row.agent_id >= scenario.n_agents or row.sweep > scenario.n_sweeps:
+            raise ValueError("snapshot agent or sweep is out of range")
+        key = (row.sweep, row.agent_id)
+        if key in keys:
+            raise ValueError("duplicate snapshot")
+        keys.add(key)
+    if manifest.scenario_id != scenario.scenario_id:
+        raise ValueError("manifest belongs to another scenario")
+    if manifest.status == "completed" and len(keys) != scenario.n_agents * (
+        scenario.n_sweeps + 1
+    ):
+        raise ValueError("completed run must contain every snapshot")
