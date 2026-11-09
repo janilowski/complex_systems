@@ -1,8 +1,21 @@
 [project]
-name = "opinion-dynamics"
+name = "complex-systems"
 version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["numpy>=2", "networkx>=3.4"]
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.14.3",
+    "numpy>=2",
+    "networkx>=3.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.9,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "opinionlab"
 
 [dependency-groups]
 plot = ["matplotlib>=3.11.2"]

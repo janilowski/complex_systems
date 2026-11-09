@@ -58,9 +58,39 @@ zalecane.
 - C. Gao, X. Lan, N. Li, Y. Yuan, J. Ding, Z. Zhou, F. Xu, Y. Li, Large language models empowered agent-based modeling and simulation: a survey and perspectives, Humanities and Social Sciences Communications 11, 1259 (2024). doi:10.1057/s41599-024-03611-3
 - Y.-S. Chuang, A. Goyal, N. Harlalka, S. Suresh, R. Hawkins, S. Yang, D. Shah, J. Hu, T. T. Rogers, Simulating opinion dynamics with networks of LLM-based agents, w: Findings of the Association for Computational Linguistics: NAACL 2024, s. 3326–3346. doi:10.18653/v1/2024.findings-naacl.211
 
+## Kontrakt danych w Pythonie
+
+Instalacja zależności: `uv sync` (Python 3.13+, Pydantic v2).
+
+Modele danych są w `src/opinionlab/schemas.py`, a zapis i odczyt w
+`src/opinionlab/storage.py`: JSON dla konfiguracji, JSONL dla zdarzeń,
+CSV dla `OpinionSnapshot` i `MetricRow`. Zapis niezmiennych artefaktów tworzy nowe pliki
+bez nadpisywania istniejących. Katalog docelowy musi już istnieć.
+
+`validate_snapshots(snapshots, scenario, manifest)` sprawdza unikalność
+obserwacji, ich zakres i kompletność zakończonego przebiegu.
+`scenario_hash(scenario)` oblicza SHA-256 bez pola `scenario_id`, aby
+uniknąć zależności skrótu od samego siebie. Ten skrót służy także jako
+`scenario_id`. `content_hash(config.model_dump(mode="json"))` daje hash
+konfiguracji modelu, a `prompt_hash(text)` hash dokładnej treści promptu.
+
+Manifest tworzymy przez `create_immutable_json`, a jego status zmieniamy przez
+`update_manifest`. Funkcja `write_json_atomic` zapisuje JSON przez plik tymczasowy.
+Zdarzenia i wywołania LLM zapisujemy od razu przez `append_jsonl`.
+Przy zakończeniu `update_manifest` wymaga scenariusza, kompletnych snapshotów
+i dziennika `events.jsonl`. Zgodność kontaktów z harmonogramem jest wymagana
+dla `matched_exposure`; `native_dynamics` zapisuje własne kontakty.
+`AgentSpec.initial_raw` zachowuje ciągły stan początkowy modeli klasycznych.
+Scenariusz bez kontaktów ma `exposures_per_sweep=0` i pusty harmonogram.
+
+`recover_jsonl(path, model)` odczytuje zatwierdzone rekordy i usuwa ostatnią
+linię bez znaku końca linii. Nie pomija uszkodzonych zatwierdzonych rekordów.
+Funkcje zakładają jeden proces zapisujący dany przebieg. Samo odzyskanie
+rekordów nie odtwarza stanu agentów ani pamięci LLM.
+
 ## Prototyp modeli klasycznych (#3)
 
 Deffuant, synchroniczny HK i Baumann activity-driven: [uruchomienie i założenia](docs/CLASSICAL.md).
-Małe przebiegi CPU, bez LLM; format badawczy do późniejszej integracji z #2.
+Małe przebiegi CPU, bez LLM; wspólny protokół danych `opinionlab`.
 
 ![Pilotaż: trajektorie opinii 20 agentów](docs/pilot.png)
