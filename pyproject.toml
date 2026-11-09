@@ -3,3 +3,6 @@ name = "opinion-dynamics"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["numpy>=2", "networkx>=3.4"]
+
+[dependency-groups]
+plot = ["matplotlib>=3.11.2"]

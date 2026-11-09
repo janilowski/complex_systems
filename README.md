@@ -62,3 +62,5 @@ zalecane.
 
 Deffuant, synchroniczny HK i Baumann activity-driven: [uruchomienie i założenia](docs/CLASSICAL.md).
 Małe przebiegi CPU, bez LLM; format badawczy do późniejszej integracji z #2.
+
+![Pilotaż: trajektorie opinii 20 agentów](docs/pilot.png)
