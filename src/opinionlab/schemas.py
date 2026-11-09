@@ -7,6 +7,7 @@ OpinionNorm = Literal[-1.0, -0.5, 0.0, 0.5, 1.0]
 NodeId = Annotated[int, Field(ge=0)]
 ModelFamily = Literal["deffuant", "hk", "baumann", "llm"]
 ProtocolMode = Literal["matched_exposure", "native_dynamics"]
+OPINION_THRESHOLDS = (-0.75, -0.25, 0.25, 0.75)
 
 
 class StrictModel(BaseModel):
@@ -29,6 +30,8 @@ class Seeds(StrictModel):
     initialization: int
     interaction: int
     llm: int
+    activity: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    dynamics: int | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AgentSpec(StrictModel):
@@ -124,6 +127,9 @@ class BaumannParameters(StrictModel):
     activity: list[Annotated[float, Field(ge=0, le=1)]] | None = None
     m: int | None = Field(default=None, gt=0)
     reciprocity: float | None = Field(default=None, ge=0, le=1)
+    distance_floor: float = Field(default=1e-9, gt=0)
+    activity_min: float | None = Field(default=None, gt=0, le=1)
+    gamma: float | None = Field(default=None, gt=1)
 
 
 class LLMParameters(StrictModel):

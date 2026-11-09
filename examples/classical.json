@@ -1,5 +1,9 @@
 {
   "rounds": 10,
+  "topic": {
+    "topic_id": "T02", "statement": "Praca zdalna powinna być domyślną formą pracy tam, gdzie obowiązki na to pozwalają.",
+    "language": "pl", "topic_type": "normative", "positive_pole": "poparcie", "negative_pole": "sprzeciw", "framing_id": "neutral-v1"
+  },
   "network": {"kind": "er", "n": 20, "p": 0.3},
   "seeds": {"network": 11, "opinions": 12, "schedule": 13, "activity": 14, "dynamics": 15},
   "deffuant": {"epsilon": 0.5, "mu": 0.5},

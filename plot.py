@@ -6,12 +6,17 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from opinionlab.schemas import OpinionSnapshot
+from opinionlab.storage import read_csv
+
 plt.switch_backend("Agg")
 
 fig, axes = plt.subplots(1, 3, figsize=(11, 4), sharey=True, layout="constrained")
 labels = ("Rundy (N prób par)", "Aktualizacje synchroniczne", "Czas ODE")
 for ax, model, label in zip(axes, ("deffuant", "hk", "baumann"), labels):
-    opinions = np.loadtxt(Path(sys.argv[1]) / f"{model}.csv", delimiter=",", ndmin=2)
+    rows = read_csv(Path(sys.argv[1]) / model / "snapshots.csv", OpinionSnapshot)
+    rows.sort(key=lambda row: (row.sweep, row.agent_id))
+    opinions = np.array([row.opinion_raw for row in rows]).reshape(-1, len({row.agent_id for row in rows}))
     time = np.arange(len(opinions))
     ax.plot(time, opinions, color="#2563a6", alpha=0.5, linewidth=1)
     ax.axhline(0, color="#9ca3af", linewidth=0.6)

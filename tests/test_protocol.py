@@ -3,12 +3,23 @@ import unittest
 from pathlib import Path
 
 from opinionlab.schemas import (
-    AgentSpec, ExposureSpec, InteractionResult, ModelConfig, OpinionSnapshot,
-    RunManifest, Scenario,
+    AgentSpec,
+    ExposureSpec,
+    InteractionResult,
+    ModelConfig,
+    OpinionSnapshot,
+    RunManifest,
+    Scenario,
 )
 from opinionlab.storage import (
-    content_hash, create_immutable_json, read_csv, read_json, scenario_hash,
-    update_manifest, write_csv, write_jsonl,
+    content_hash,
+    create_immutable_json,
+    read_csv,
+    read_json,
+    scenario_hash,
+    update_manifest,
+    write_csv,
+    write_jsonl,
 )
 
 
@@ -23,19 +34,19 @@ class ProtocolTests(unittest.TestCase):
             schema_version="1", scenario_id="pending", n_agents=2, n_sweeps=1,
             exposures_per_sweep=1, network_type="ER", network_params={"p": 1},
             initialization_type="neutral", interaction_policy="saved_schedule",
-            topic=dict(topic_id="T", statement="Test", language="pl", topic_type="normative",
-                       positive_pole="za", negative_pole="przeciw", framing_id="neutral"),
-            seeds=dict(network=1, initialization=2, interaction=3, llm=4),
+            topic={"topic_id": "T", "statement": "Test", "language": "pl", "topic_type": "normative",
+                       "positive_pole": "za", "negative_pole": "przeciw", "framing_id": "neutral"},
+            seeds={"network": 1, "initialization": 2, "interaction": 3, "llm": 4},
             agents=[AgentSpec(agent_id=i, persona_id="neutral", initial_bin=0, initial_norm=0)
                     for i in range(2)],
-            edges=[dict(source=0, target=1)],
+            edges=[{"source": 0, "target": 1}],
             schedule=[ExposureSpec(event_id=1, sweep=1, event_in_sweep=0, source=0, target=1)],
         )
         scenario.scenario_id = scenario_hash(scenario)
         model = ModelConfig(
             model_family="baumann", model_variant="test", protocol_mode=mode,
-            parameters=dict(K=1, alpha=1, beta=0, dt=0.01, integration_steps=100,
-                            activity=[1, 1], m=1, reciprocity=0),
+            parameters={"K": 1, "alpha": 1, "beta": 0, "dt": 0.01, "integration_steps": 100,
+                            "activity": [1, 1], "m": 1, "reciprocity": 0},
             implementation_version="test",
         )
         manifest = RunManifest(
