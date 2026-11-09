@@ -56,7 +56,7 @@ def baumann(x, adjacency, K, alpha, dt):
     return x + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
 
 
-def prepare(config):
+def prepare(config) -> tuple[schemas.Scenario, dict[str, schemas.ModelConfig]]:
     base = config["scenario"]
     if (base["initialization_type"], base["interaction_policy"]) != ("uniform", "uniform_edge"):
         raise ValueError("This pilot generates uniform opinions and samples edges uniformly")
@@ -88,7 +88,7 @@ def prepare(config):
     return scenario, models
 
 
-def simulate(model, scenario):
+def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario):
     if model.protocol_mode != "native_dynamics" or model.model_family not in MODELS:
         raise ValueError("This pilot implements native classical dynamics")
     params = model.parameters
