@@ -114,17 +114,27 @@ def update_manifest(
         snapshots = read_csv(path.parent / "snapshots.csv", OpinionSnapshot)
         validate_snapshots(snapshots, scenario, manifest)
         events = read_jsonl(path.parent / "events.jsonl", InteractionResult)
-        if len(events) != len(scenario.schedule):
-            raise ValueError("completion requires all scheduled events")
-        for event, exposure in zip(events, scenario.schedule):
+        previous_id = 0
+        for event in events:
             if (
                 event.run_id != manifest.run_id
                 or event.scenario_id != scenario.scenario_id
                 or event.status == "failed"
-                or (event.event_id, event.sweep, event.source, event.target)
-                != (exposure.event_id, exposure.sweep, exposure.source, exposure.target)
+                or max(event.source, event.target) >= scenario.n_agents
+                or event.sweep > scenario.n_sweeps
+                or event.event_id <= previous_id
             ):
                 raise ValueError("event does not match the completed run")
+            previous_id = event.event_id
+        # Native models generate their own contacts; matched runs replay the schedule.
+        if manifest.model.protocol_mode == "matched_exposure":
+            if len(events) != len(scenario.schedule):
+                raise ValueError("completion requires all scheduled events")
+            for event, exposure in zip(events, scenario.schedule):
+                if (event.event_id, event.sweep, event.source, event.target) != (
+                    exposure.event_id, exposure.sweep, exposure.source, exposure.target
+                ):
+                    raise ValueError("event does not match the scheduled exposure")
     write_json_atomic(path, manifest)
 
 

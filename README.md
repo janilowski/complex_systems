@@ -77,8 +77,11 @@ konfiguracji modelu, a `prompt_hash(text)` hash dokładnej treści promptu.
 Manifest tworzymy przez `create_immutable_json`, a jego status zmieniamy przez
 `update_manifest`. Funkcja `write_json_atomic` zapisuje JSON przez plik tymczasowy.
 Zdarzenia i wywołania LLM zapisujemy od razu przez `append_jsonl`.
-Przy zakończeniu `update_manifest` wymaga scenariusza oraz kompletnych plików
-`snapshots.csv` i `events.jsonl` w katalogu manifestu.
+Przy zakończeniu `update_manifest` wymaga scenariusza, kompletnych snapshotów
+i dziennika `events.jsonl`. Zgodność kontaktów z harmonogramem jest wymagana
+dla `matched_exposure`; `native_dynamics` zapisuje własne kontakty.
+`AgentSpec.initial_raw` zachowuje ciągły stan początkowy modeli klasycznych.
+Scenariusz bez kontaktów ma `exposures_per_sweep=0` i pusty harmonogram.
 
 `recover_jsonl(path, model)` odczytuje zatwierdzone rekordy i usuwa ostatnią
 linię bez znaku końca linii. Nie pomija uszkodzonych zatwierdzonych rekordów.

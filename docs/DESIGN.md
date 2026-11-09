@@ -122,7 +122,7 @@ Dane walidujemy przez Pydantic v2. Zależności projektu obsługujemy przez uv.
 | Trajektorie opinii i metryki                          | CSV    |
 | Podsumowanie przebiegu i sumy kontrolne               | JSON   |
 
-Konfiguracje, scenariusze, prompty i wyniki mają osobne katalogi. Każdy scenariusz i przebieg ma własny identyfikator. Scenariusz i gotowe wyniki są niezmienne. Manifest aktualizujemy atomowo, a zdarzenia i wywołania LLM dopisujemy pojedynczo na bieżąco, z synchronizacją na dysk. Status ukończony ustawiamy po sprawdzeniu kompletu snapshotów i zgodności zdarzeń z harmonogramem. Przed wznowieniem odczytujemy zatwierdzone rekordy dziennika i usuwamy ewentualną niedokończoną ostatnią linię. Odtworzenie stanu agentów należy do silnika symulacji.
+Konfiguracje, scenariusze, prompty i wyniki mają osobne katalogi. Każdy scenariusz i przebieg ma własny identyfikator. Scenariusz i gotowe wyniki są niezmienne. Manifest aktualizujemy atomowo, a zdarzenia i wywołania LLM dopisujemy pojedynczo na bieżąco, z synchronizacją na dysk. Status ukończony wymaga kompletnych snapshotów i poprawnych zdarzeń. Zgodność zdarzeń z harmonogramem sprawdzamy dla `matched_exposure`; dynamika własna zapisuje rzeczywiste kontakty. Przed wznowieniem odczytujemy zatwierdzone rekordy dziennika i usuwamy ewentualną niedokończoną ostatnią linię. Odtworzenie stanu agentów należy do silnika symulacji.
 
 ### Podstawowe rekordy
 

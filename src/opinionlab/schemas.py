@@ -36,17 +36,13 @@ class AgentSpec(StrictModel):
     persona_id: str
     initial_bin: OpinionBin
     initial_norm: float = Field(ge=-1, le=1)
+    initial_raw: float | None = None
     block_id: int | None = None
 
     @model_validator(mode="after")
     def check_opinions(self) -> Self:
         if self.initial_norm != self.initial_bin / 2:
             raise ValueError("initial_norm must equal initial_bin / 2")
-        alignment = None
-        if self.initial_expressed_bin is not None:
-            alignment = self.initial_bin == self.initial_expressed_bin
-        if self.initial_alignment != alignment:
-            raise ValueError("initial_alignment does not match initial opinions")
         return self
 
 
@@ -67,7 +63,7 @@ class Scenario(StrictModel):
     topic: TopicSpec
     n_agents: int = Field(gt=1)
     n_sweeps: int = Field(gt=0)
-    exposures_per_sweep: int = Field(gt=0)
+    exposures_per_sweep: int = Field(ge=0)
     network_type: Literal["ER", "WS", "SBM"]
     network_params: dict
     initialization_type: str
