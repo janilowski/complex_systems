@@ -57,3 +57,8 @@ zalecane.
 - J. S. Park, J. O’Brien, C. J. Cai, M. R. Morris, P. Liang, M. S. Bernstein, Generative agents: Interactive simulacra of human behavior, w: Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology (UIST 2023), s. 1–22. doi:10.1145/3586183.3606763
 - C. Gao, X. Lan, N. Li, Y. Yuan, J. Ding, Z. Zhou, F. Xu, Y. Li, Large language models empowered agent-based modeling and simulation: a survey and perspectives, Humanities and Social Sciences Communications 11, 1259 (2024). doi:10.1057/s41599-024-03611-3
 - Y.-S. Chuang, A. Goyal, N. Harlalka, S. Suresh, R. Hawkins, S. Yang, D. Shah, J. Hu, T. T. Rogers, Simulating opinion dynamics with networks of LLM-based agents, w: Findings of the Association for Computational Linguistics: NAACL 2024, s. 3326–3346. doi:10.18653/v1/2024.findings-naacl.211
+
+## Prototyp modeli klasycznych (#3)
+
+Deffuant, synchroniczny HK i Baumann activity-driven: [uruchomienie i założenia](docs/CLASSICAL.md).
+Małe przebiegi CPU, bez LLM; format badawczy do późniejszej integracji z #2.
