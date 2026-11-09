@@ -20,10 +20,11 @@ from opinionlab.storage import (
 class ClassicalProtocolTests(unittest.TestCase):
     def setUp(self):
         config = json.loads(Path("examples/classical.json").read_text())
-        config.update(rounds=1, network={"kind": "er", "n": 2, "p": 1})
-        config["deffuant"].update(epsilon=2.1, mu=0.5)
-        config["hk"]["epsilon"] = 2.1
-        config["baumann"]["m"] = 1
+        config["scenario"].update(n_agents=2, n_sweeps=1, exposures_per_sweep=2,
+                                  network_params={"n": 2, "p": 1})
+        config["models"]["deffuant"]["parameters"].update(epsilon=2.1, mu=0.5)
+        config["models"]["hk"]["parameters"]["epsilon"] = 2.1
+        config["models"]["baumann"]["parameters"]["m"] = 1
         self.scenario, self.models = prepare(config)
         for agent, raw, category in zip(self.scenario.agents, (0.0, 1.0), (0, 2)):
             agent.initial_raw, agent.initial_bin, agent.initial_norm = raw, category, category / 2

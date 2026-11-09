@@ -19,6 +19,8 @@ uv run python -m unittest discover -s tests -v
 
 Wspólne `Scenario`, `ModelConfig` i `OpinionSnapshot` z `opinionlab` zapisujemy
 przez `write_json` / `write_csv`; wykres czyta je przez wspólny `read_csv`.
+Konfiguracja używa wprost pól `Scenario` i `ModelConfig`; generator dopisuje
+wylosowanych agentów, krawędzie, harmonogram i aktywności.
 `scenario.json` zachowuje surowy start, krawędzie, harmonogram i oddzielne ziarna.
 Każdy model ma `model.json` i `snapshots.csv` (jeden wiersz na agenta i rundę,
 łącznie 220). CSV zawiera `opinion_raw`, `opinion_bin` i `opinion_norm`.
@@ -42,9 +44,9 @@ może nie zmienić opinii; `opinion_changes_total` zlicza zmiany wartości surow
   `m` różnych partnerów z wagami `|x_i-x_j|^-beta`; `A[j,i]=1`, wzajemność `r`.
   Macierz jest stała w kroku RK4, potem losowana ponownie. Bez normalizacji stopniem.
 
-ER/WS/SBM ograniczają Deffuanta i HK. W konfiguracji `network` można zamienić
-generator na `{"kind":"ws","n":20,"k":6,"p":0.1}` lub
-`{"kind":"sbm","sizes":[10,10],"p":[[0.5,0.1],[0.1,0.5]]}`.
+ER/WS/SBM ograniczają Deffuanta i HK. W `scenario` ustaw `network_type` na
+`WS` i `network_params` na `{"n":20,"k":6,"p":0.1}` albo `SBM` z
+`{"sizes":[10,10],"p":[[0.5,0.1],[0.1,0.5]]}`.
 Baumann używa własnej sieci dynamicznej; adaptacje na statycznych grafach są odroczone.
 
 Start: `[-1,1]`; Baumann może wyjść poza ten zakres, bez clippingu. Dla Deffuanta/HK

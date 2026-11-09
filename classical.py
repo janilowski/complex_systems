@@ -8,13 +8,7 @@ from uuid import uuid4
 import networkx as nx
 import numpy as np
 
-from opinionlab.schemas import (
-    OPINION_THRESHOLDS,
-    ModelConfig,
-    OpinionSnapshot,
-    Scenario,
-)
-from opinionlab.storage import read_json, scenario_hash, write_csv, write_json
+from opinionlab import schemas, storage
 
 MODELS = ("deffuant", "hk", "baumann")
 
@@ -62,51 +56,39 @@ def baumann(x, adjacency, K, alpha, dt):
     return x + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
 
 
-def prepare(config) -> tuple[Scenario, dict[str, ModelConfig]]:
-    network = config["network"].copy()
-    kind = network.pop("kind")
-    seeds, params = config["seeds"], config["baumann"]
-    graph = {"er": nx.erdos_renyi_graph, "ws": nx.watts_strogatz_graph,
-             "sbm": nx.stochastic_block_model}[kind](seed=seeds["network"], **network)
+def prepare(config):
+    base = config["scenario"]
+    if (base["initialization_type"], base["interaction_policy"]) != ("uniform", "uniform_edge"):
+        raise ValueError("This pilot generates uniform opinions and samples edges uniformly")
+    models = {name: schemas.ModelConfig.model_validate(value) for name, value in config["models"].items()}
+    seeds, params = base["seeds"], models["baumann"].parameters
+    graph = {"ER": nx.erdos_renyi_graph, "WS": nx.watts_strogatz_graph,
+             "SBM": nx.stochastic_block_model}[base["network_type"]](seed=seeds["network"], **base["network_params"])
     n, edges = len(graph), list(graph.edges())
-    rng = np.random.default_rng(seeds["schedule"])
-    schedule = [[edges[k] for k in rng.integers(len(edges), size=n)] if edges else []
-                for _ in range(config["rounds"])]
+    rng = np.random.default_rng(seeds["interaction"])
+    exposures = base["exposures_per_sweep"] if edges else 0
+    schedule = [[edges[k] for k in rng.integers(len(edges), size=exposures)] if edges else []
+                for _ in range(base["n_sweeps"])]
     q = 1 - params["gamma"]
     low = params["activity_min"] ** q
-    activity = (low + np.random.default_rng(seeds["activity"]).random(n) * (1 - low)) ** (1 / q)
-    opinions = np.random.default_rng(seeds["opinions"]).uniform(-1, 1, n)
-    bins = np.searchsorted(OPINION_THRESHOLDS, opinions, side="right") - 2
-    scenario = Scenario(
-        schema_version="1", scenario_id="", topic=config["topic"],
-        n_agents=n, n_sweeps=config["rounds"], exposures_per_sweep=n if edges else 0,
-        network_type=kind.upper(), network_params=network,
-        initialization_type="uniform", interaction_policy="uniform_edge",
-        seeds={"network": seeds["network"], "initialization": seeds["opinions"],
-                   "interaction": seeds["schedule"], "llm": 0,
-                   "activity": seeds["activity"], "dynamics": seeds["dynamics"]},
+    params["activity"] = ((low + np.random.default_rng(seeds["activity"]).random(n) * (1 - low)) ** (1 / q)).tolist()
+    opinions = np.random.default_rng(seeds["initialization"]).uniform(-1, 1, n)
+    bins = np.searchsorted(schemas.OPINION_THRESHOLDS, opinions, side="right") - 2
+    scenario = schemas.Scenario(
+        **{**base, "scenario_id": "", "exposures_per_sweep": exposures},
         agents=[{"agent_id": i, "persona_id": "none", "initial_raw": float(x),
                      "initial_bin": int(category), "initial_norm": int(category) / 2,
                      "block_id": graph.nodes[i].get("block")}
                 for i, (x, category) in enumerate(zip(opinions, bins))],
         edges=[{"source": i, "target": j} for i, j in edges],
-        schedule=[{"event_id": t * n + k + 1, "sweep": t + 1, "event_in_sweep": k, "source": i, "target": j}
+        schedule=[{"event_id": t * exposures + k + 1, "sweep": t + 1, "event_in_sweep": k, "source": i, "target": j}
                   for t, pairs in enumerate(schedule) for k, (i, j) in enumerate(pairs)],
     )
-    scenario.scenario_id = scenario_hash(scenario)
-    models = {}
-    for family in MODELS:
-        parameters = config[family].copy()
-        if family == "baumann":
-            parameters["reciprocity"] = parameters.pop("r")
-            parameters.update(activity=activity.tolist(), integration_steps=round(1 / params["dt"]))
-        models[family] = ModelConfig(model_family=family,
-            model_variant="activity_driven" if family == "baumann" else "network",
-            protocol_mode="native_dynamics", parameters=parameters, implementation_version="classical-v1")
+    scenario.scenario_id = storage.scenario_hash(scenario)
     return scenario, models
 
 
-def simulate(model: ModelConfig, scenario: Scenario):
+def simulate(model, scenario):
     if model.protocol_mode != "native_dynamics" or model.model_family not in MODELS:
         raise ValueError("This pilot implements native classical dynamics")
     params = model.parameters
@@ -129,31 +111,26 @@ def simulate(model: ModelConfig, scenario: Scenario):
                 updates[[i, j]] += abs(x[i] - x[j]) < params["epsilon"]
                 x = deffuant(x, [(i, j)], params["epsilon"], params["mu"])
                 changes[[i, j]] += x[[i, j]] != before
-        elif model.model_family == "hk":
-            before = x
-            exposures += adjacency.sum(axis=1)
-            updates += 1
-            x = hk(x, adjacency, params["epsilon"])
-            changes += x != before
         else:
-            if not np.isclose(params["integration_steps"] * params["dt"], 1):
+            if model.model_family == "baumann" and not np.isclose(params["integration_steps"] * params["dt"], 1):
                 raise ValueError("Integration steps must span one time unit")
-            for _ in range(params["integration_steps"]):
+            for _ in range(params.get("integration_steps", 1)):
                 before = x
-                active = contacts(x, params["activity"], rng, params["m"], params["beta"],
-                                  params["reciprocity"], params["distance_floor"])
+                active = adjacency if model.model_family == "hk" else contacts(
+                    x, params["activity"], rng, params["m"], params["beta"], params["reciprocity"], params["distance_floor"])
                 exposures += active.sum(axis=1).astype(int)
                 updates += 1
-                x = baumann(x, active, params["K"], params["alpha"], params["dt"])
+                x = (hk(x, active, params["epsilon"]) if model.model_family == "hk"
+                     else baumann(x, active, params["K"], params["alpha"], params["dt"]))
                 changes += x != before
         yield x, np.array([exposures, updates, changes])
 
 
 def snapshots(model, scenario, run_id):
     for sweep, (opinions, counts) in enumerate(simulate(model, scenario)):
-        bins = np.searchsorted(OPINION_THRESHOLDS, opinions, side="right") - 2
+        bins = np.searchsorted(schemas.OPINION_THRESHOLDS, opinions, side="right") - 2
         for i, (x, category) in enumerate(zip(opinions, bins)):
-            yield OpinionSnapshot(
+            yield schemas.OpinionSnapshot(
                 run_id=run_id, scenario_id=scenario.scenario_id, sweep=sweep, agent_id=i,
                 opinion_raw=float(x), opinion_bin=int(category), opinion_norm=int(category) / 2,
                 observation_method="classic_quantizer" if sweep else "initial_assignment",
@@ -164,15 +141,15 @@ def snapshots(model, scenario, run_id):
 if __name__ == "__main__":
     source = Path(sys.argv[1])
     if source.is_dir():
-        scenario = read_json(source / "scenario.json", Scenario)
-        models = {name: read_json(source / name / "model.json", ModelConfig) for name in MODELS}
+        scenario = storage.read_json(source / "scenario.json", schemas.Scenario)
+        models = {name: storage.read_json(source / name / "model.json", schemas.ModelConfig) for name in MODELS}
     else:
         scenario, models = prepare(json.loads(source.read_text()))
     output = Path(sys.argv[2])
     output.mkdir(parents=True)  # Keep earlier results intact.
-    write_json(output / "scenario.json", scenario)
+    storage.write_json(output / "scenario.json", scenario)
     for name, model in models.items():
         directory = output / name
         directory.mkdir()
-        write_json(directory / "model.json", model)
-        write_csv(directory / "snapshots.csv", list(snapshots(model, scenario, uuid4().hex)), OpinionSnapshot)
+        storage.write_json(directory / "model.json", model)
+        storage.write_csv(directory / "snapshots.csv", list(snapshots(model, scenario, uuid4().hex)), schemas.OpinionSnapshot)
