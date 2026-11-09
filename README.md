@@ -87,3 +87,10 @@ Scenariusz bez kontaktów ma `exposures_per_sweep=0` i pusty harmonogram.
 linię bez znaku końca linii. Nie pomija uszkodzonych zatwierdzonych rekordów.
 Funkcje zakładają jeden proces zapisujący dany przebieg. Samo odzyskanie
 rekordów nie odtwarza stanu agentów ani pamięci LLM.
+
+## Prototyp modeli klasycznych (#3)
+
+Deffuant, synchroniczny HK i Baumann activity-driven: [uruchomienie i założenia](docs/CLASSICAL.md).
+Małe przebiegi CPU, bez LLM; wspólny protokół danych `opinionlab`.
+
+![Pilotaż: trajektorie opinii 20 agentów](docs/pilot.png)
