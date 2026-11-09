@@ -12,8 +12,8 @@ Python >=3.13 i uv; obliczenia CPU, bez LLM. Użyj nowych ścieżek wynikowych.
 
 ```sh
 uv sync --locked
-uv run classical.py examples/classical.json runs/example
-uv run --group plot plot.py runs/example docs/pilot.png
+uv run python -m opinionlab.models examples/classical.json runs/example
+uv run --group plot python -m opinionlab.analysis.plots runs/example docs/pilot.png
 uv run python -m unittest discover -s tests -v
 ```
 
@@ -24,7 +24,7 @@ wylosowanych agentów, krawędzie, harmonogram i aktywności.
 `scenario.json` zachowuje surowy start, krawędzie, harmonogram i oddzielne ziarna.
 Każdy model ma `model.json` i `snapshots.csv` (jeden wiersz na agenta i rundę,
 łącznie 220). CSV zawiera `opinion_raw`, `opinion_bin` i `opinion_norm`.
-Zapisany katalog można odtworzyć: `uv run classical.py runs/example runs/replay`.
+Zapisany katalog można odtworzyć: `uv run python -m opinionlab.models runs/example runs/replay`.
 Pamięć O(N² + NT). Ten pilotaż nie zapisuje manifestu ani pełnego dziennika zdarzeń.
 Wejście jest zaufane, odtwarzanie wymaga tego samego kodu i zależności z `uv.lock`.
 Matplotlib jest dodatkową zależnością wyłącznie dla polecenia rysowania.

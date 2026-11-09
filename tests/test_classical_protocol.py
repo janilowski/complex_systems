@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from classical import prepare, simulate, snapshots
+from opinionlab.models.base import prepare, simulate, snapshots
 from opinionlab.schemas import OpinionSnapshot, Scenario
 from opinionlab.storage import (
     content_hash,

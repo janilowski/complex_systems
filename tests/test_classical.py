@@ -3,7 +3,9 @@ import unittest
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
-from classical import baumann, contacts, deffuant, hk
+from opinionlab.models.baumann import baumann, contacts
+from opinionlab.models.deffuant import deffuant
+from opinionlab.models.hk import hk
 
 
 class ClassicalTests(unittest.TestCase):

@@ -1,59 +1,13 @@
-"""Small classical baselines; see docs/CLASSICAL.md for model conventions."""
-
-import json
-import sys
-from pathlib import Path
-from uuid import uuid4
-
 import networkx as nx
 import numpy as np
 
 from opinionlab import schemas, storage
 
+from .baumann import baumann, contacts
+from .deffuant import deffuant
+from .hk import hk
+
 MODELS = ("deffuant", "hk", "baumann")
-
-
-def deffuant(x, pairs, epsilon, mu):
-    # Each pair compromises from the same pre-contact state.
-    x = x.copy()
-    for i, j in pairs:
-        delta = x[j] - x[i]
-        if abs(delta) < epsilon:
-            x[i], x[j] = x[i] + mu * delta, x[j] - mu * delta
-    return x
-
-
-def hk(x, adjacency, epsilon):
-    # Self-confidence keeps isolated agents defined; all rows use the old x.
-    trusted = ((adjacency != 0) | np.eye(len(x), dtype=bool)) & (
-        np.abs(x[:, None] - x) <= epsilon
-    )
-    return trusted @ x / trusted.sum(axis=1)
-
-
-def contacts(x, activity, rng, m, beta, r, distance_floor):
-    adjacency = np.zeros((len(x), len(x)))
-    for i in np.flatnonzero(rng.random(len(x)) < activity):
-        # A numerical floor resolves equal opinions; it is not in the paper.
-        distance = np.maximum(np.abs(x - x[i]), distance_floor)
-        weight = (distance / distance.min()) ** -beta
-        weight[i] = 0
-        partners = rng.choice(len(x), m, replace=False, p=weight / weight.sum())
-        adjacency[partners, i] = 1
-        adjacency[i, partners[rng.random(m) < r]] = 1
-    return adjacency
-
-
-def baumann(x, adjacency, K, alpha, dt):
-    # Hold contacts fixed across RK4 stages; redraw only for the next step.
-    def derivative(state):
-        return -state + K * (adjacency @ np.tanh(alpha * state))
-
-    k1 = derivative(x)
-    k2 = derivative(x + dt * k1 / 2)
-    k3 = derivative(x + dt * k2 / 2)
-    k4 = derivative(x + dt * k3)
-    return x + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
 
 
 def prepare(config) -> tuple[schemas.Scenario, dict[str, schemas.ModelConfig]]:
@@ -136,20 +90,3 @@ def snapshots(model, scenario, run_id):
                 observation_method="classic_quantizer" if sweep else "initial_assignment",
                 exposures_received_total=int(counts[0, i]), updates_applied_total=int(counts[1, i]),
                 opinion_changes_total=int(counts[2, i]))
-
-
-if __name__ == "__main__":
-    source = Path(sys.argv[1])
-    if source.is_dir():
-        scenario = storage.read_json(source / "scenario.json", schemas.Scenario)
-        models = {name: storage.read_json(source / name / "model.json", schemas.ModelConfig) for name in MODELS}
-    else:
-        scenario, models = prepare(json.loads(source.read_text()))
-    output = Path(sys.argv[2])
-    output.mkdir(parents=True)  # Keep earlier results intact.
-    storage.write_json(output / "scenario.json", scenario)
-    for name, model in models.items():
-        directory = output / name
-        directory.mkdir()
-        storage.write_json(directory / "model.json", model)
-        storage.write_csv(directory / "snapshots.csv", list(snapshots(model, scenario, uuid4().hex)), schemas.OpinionSnapshot)
