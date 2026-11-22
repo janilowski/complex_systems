@@ -1,0 +1,73 @@
+from typing import Literal
+
+from pydantic import ConfigDict, Field
+
+from opinionlab.schemas import LLMMessage, Opinion, StrictModel
+
+
+class Reply(StrictModel):
+    model_config = ConfigDict(strict=True, str_strip_whitespace=True)
+
+    text: str = Field(min_length=1)
+    opinion: Opinion
+
+
+class WriteReply(Reply):
+    pass
+
+
+class ReviewReply(Reply):
+    pass
+
+
+class Message(LLMMessage):
+    opinion: Opinion
+
+
+class TrajectoryRow(StrictModel):
+    run_id: str
+    scenario_id: str
+    event_id: int
+    sweep: int
+    agent_id: int
+    position: Literal["oppose", "neutral", "support"]
+    strength: int
+    observation_method: Literal["initial_assignment", "llm_self_report"]
+    updated: bool
+    last_update_event_id: int | None
+
+
+class Runtime(StrictModel):
+    server_url: str = "http://127.0.0.1:8080"
+    server_version: str
+    launch_command: str
+    hardware: str
+    backend: str
+    model_id: str
+    model_revision: str
+    parameter_size: str
+    quantization: str
+    gguf_sha256: dict[str, str] = Field(min_length=1)
+    context_size: int = Field(gt=0)
+    connect_timeout: float = Field(gt=0)
+    response_timeout: float = Field(gt=0)
+
+
+class RunDetails(StrictModel):
+    runtime: Runtime
+    source_hash: str
+    server_properties: dict
+    chat_template_hash: str
+    graph_hash: str
+    schedule_hash: str
+    sampling: dict
+
+
+class RunCost(StrictModel):
+    wall_seconds: float
+    attempt_count: int
+    retries: int
+    failed_attempts: int
+    input_tokens: int | None
+    output_tokens: int | None
+    token_counts_complete: bool

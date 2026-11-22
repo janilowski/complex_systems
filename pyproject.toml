@@ -18,4 +18,5 @@ build-backend = "uv_build"
 module-name = "opinionlab"
 
 [dependency-groups]
+llm = ["langchain==1.5.2", "httpx==0.28.1"]
 plot = ["matplotlib>=3.11.2"]

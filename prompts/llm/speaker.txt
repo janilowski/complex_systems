@@ -1,0 +1,2 @@
+Jako {persona} napisz jedno krótkie zdanie wyrażające aktualne stanowisko.
+W polu opinion podaj dokładnie swoje aktualne stanowisko: {current}.

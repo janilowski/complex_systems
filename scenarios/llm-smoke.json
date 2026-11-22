@@ -1,0 +1,211 @@
+{
+  "schema_version": "1",
+  "scenario_id": "7fa342caff0f139cca022578193667cd371b2851f870ea7deeac633bdd84f99a",
+  "topic": {
+    "topic_id": "T02",
+    "statement": "Praca zdalna powinna być domyślną formą pracy tam, gdzie obowiązki pozwalają na jej wykonywanie.",
+    "language": "pl",
+    "topic_type": "normative",
+    "positive_pole": "poparcie dla pracy zdalnej jako domyślnej",
+    "negative_pole": "sprzeciw wobec pracy zdalnej jako domyślnej",
+    "ground_truth": null,
+    "framing_id": "v1"
+  },
+  "n_agents": 5,
+  "n_sweeps": 5,
+  "exposures_per_sweep": 2,
+  "network_type": "ER",
+  "network_params": {
+    "n": 5,
+    "p": 1.0
+  },
+  "initialization_type": "balanced",
+  "interaction_policy": "uniform_directed_edge",
+  "seeds": {
+    "network": 1,
+    "initialization": 2,
+    "interaction": 5,
+    "llm": 7
+  },
+  "agents": [
+    {
+      "agent_id": 0,
+      "persona_id": "anna",
+      "persona_text": "Anna prowadzi małą pracownię i ceni wspólną pracę na miejscu.",
+      "initial_opinion": {
+        "position": "oppose",
+        "strength": 2
+      },
+      "initial_bin": -2,
+      "initial_norm": -1.0,
+      "initial_raw": null,
+      "block_id": null
+    },
+    {
+      "agent_id": 1,
+      "persona_id": "bartek",
+      "persona_text": "Bartek pracuje w dziale obsługi klienta i lubi omawiać trudne sprawy przy jednym stole.",
+      "initial_opinion": {
+        "position": "oppose",
+        "strength": 1
+      },
+      "initial_bin": -1,
+      "initial_norm": -0.5,
+      "initial_raw": null,
+      "block_id": null
+    },
+    {
+      "agent_id": 2,
+      "persona_id": "celina",
+      "persona_text": "Celina koordynuje pracę zespołu i najpierw chce poznać racje obu stron.",
+      "initial_opinion": {
+        "position": "neutral",
+        "strength": 0
+      },
+      "initial_bin": 0,
+      "initial_norm": 0.0,
+      "initial_raw": null,
+      "block_id": null
+    },
+    {
+      "agent_id": 3,
+      "persona_id": "dawid",
+      "persona_text": "Dawid projektuje oprogramowanie i docenia ciszę podczas pracy w skupieniu.",
+      "initial_opinion": {
+        "position": "support",
+        "strength": 1
+      },
+      "initial_bin": 1,
+      "initial_norm": 0.5,
+      "initial_raw": null,
+      "block_id": null
+    },
+    {
+      "agent_id": 4,
+      "persona_id": "ewa",
+      "persona_text": "Ewa zajmuje się tłumaczeniami, ceni samodzielność i elastyczny plan dnia.",
+      "initial_opinion": {
+        "position": "support",
+        "strength": 2
+      },
+      "initial_bin": 2,
+      "initial_norm": 1.0,
+      "initial_raw": null,
+      "block_id": null
+    }
+  ],
+  "edges": [
+    {
+      "source": 0,
+      "target": 1
+    },
+    {
+      "source": 0,
+      "target": 2
+    },
+    {
+      "source": 0,
+      "target": 3
+    },
+    {
+      "source": 0,
+      "target": 4
+    },
+    {
+      "source": 1,
+      "target": 2
+    },
+    {
+      "source": 1,
+      "target": 3
+    },
+    {
+      "source": 1,
+      "target": 4
+    },
+    {
+      "source": 2,
+      "target": 3
+    },
+    {
+      "source": 2,
+      "target": 4
+    },
+    {
+      "source": 3,
+      "target": 4
+    }
+  ],
+  "schedule": [
+    {
+      "source": 4,
+      "target": 3,
+      "event_id": 1,
+      "sweep": 1,
+      "event_in_sweep": 0
+    },
+    {
+      "source": 2,
+      "target": 0,
+      "event_id": 2,
+      "sweep": 1,
+      "event_in_sweep": 1
+    },
+    {
+      "source": 2,
+      "target": 4,
+      "event_id": 3,
+      "sweep": 2,
+      "event_in_sweep": 0
+    },
+    {
+      "source": 4,
+      "target": 0,
+      "event_id": 4,
+      "sweep": 2,
+      "event_in_sweep": 1
+    },
+    {
+      "source": 0,
+      "target": 1,
+      "event_id": 5,
+      "sweep": 3,
+      "event_in_sweep": 0
+    },
+    {
+      "source": 3,
+      "target": 2,
+      "event_id": 6,
+      "sweep": 3,
+      "event_in_sweep": 1
+    },
+    {
+      "source": 1,
+      "target": 4,
+      "event_id": 7,
+      "sweep": 4,
+      "event_in_sweep": 0
+    },
+    {
+      "source": 0,
+      "target": 2,
+      "event_id": 8,
+      "sweep": 4,
+      "event_in_sweep": 1
+    },
+    {
+      "source": 1,
+      "target": 2,
+      "event_id": 9,
+      "sweep": 5,
+      "event_in_sweep": 0
+    },
+    {
+      "source": 0,
+      "target": 4,
+      "event_id": 10,
+      "sweep": 5,
+      "event_in_sweep": 1
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "server_url": "http://127.0.0.1:8080",
+  "server_version": "b12631-e300919cc",
+  "launch_command": "llama-server --model \"$QWEN_GGUF\" --alias qwen3.5:9b --host 127.0.0.1 --port 8080 --ctx-size 4096 --parallel 1 --no-context-shift --jinja --reasoning off --gpu-layers 99",
+  "hardware": "Apple M1, 16 GB, macOS arm64",
+  "backend": "Metal",
+  "model_id": "qwen3.5:9b",
+  "model_revision": "sha256:56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "parameter_size": "9B",
+  "quantization": "Q4_K_M",
+  "gguf_sha256": {
+    "sha256-02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d"
+  },
+  "context_size": 4096,
+  "connect_timeout": 5,
+  "response_timeout": 180
+}
