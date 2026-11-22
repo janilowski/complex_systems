@@ -1,14 +1,15 @@
-title:	Uruchomić agentów LLM z personą i pamięcią
-state:	OPEN
-author:	janilowski
-labels:	enhancement, P1
-comments:	0
-assignees:	
-projects:	
-milestone:	
-number:	5
+title: Uruchomić agentów LLM z personą i pamięcią
+state: OPEN
+author: janilowski
+labels: enhancement, P1
+comments: 0
+assignees:
+projects:
+milestone:
+number: 5
 --
 Zbudować lokalną symulację przez Ollama; zacząć od modelu 7–8B, jeśli pozwala sprzęt.
+Wybrany model na początek: `qwen3.5:9b`
 
 - [ ] Zapisać model i jego identyfikator, kwantyzację, wersję Ollama, parametry próbkowania oraz limity czasu, kontekstu i tokenów.
 - [ ] Każdy agent ma personę, początkową opinię i pamięć. W rundzie czyta wypowiedzi sąsiadów według zapisanego harmonogramu; kolejność i moment aktualizacji są jawne.
