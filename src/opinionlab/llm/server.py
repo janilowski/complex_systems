@@ -58,5 +58,10 @@ def serve(args):
         "context_size": context,
         "gguf_sha256": hashes,
     })
-    storage.write_json(args.runtime, runtime)
+    try:
+        storage.write_json(args.runtime, runtime)
+    except FileExistsError:
+        if storage.read_json(args.runtime, Runtime) != runtime:
+            raise ValueError(f"Server settings differ from {args.runtime}") from None
+
     return subprocess.run(command).returncode

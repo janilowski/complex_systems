@@ -174,7 +174,7 @@ def main():
     server = commands.add_parser("serve", help="start llama-server and save its runtime configuration")
     server.add_argument("model", type=Path)
     server.add_argument("template", type=Path)
-    server.add_argument("runtime", type=Path, help="new runtime JSON file for the run command")
+    server.add_argument("runtime", type=Path, help="runtime JSON file for the run command")
     server.add_argument("--device", required=True, help="llama.cpp device name, e.g. CUDA0, or none for CPU")
     server.add_argument("--gpu-layers", type=int, help="limit the number of layers offloaded to the device")
     server.add_argument("--context-size", type=int, help="override the context size from the template")
