@@ -88,6 +88,9 @@ linię bez znaku końca linii. Nie pomija uszkodzonych zatwierdzonych rekordów.
 Funkcje zakładają jeden proces zapisujący dany przebieg. Samo odzyskanie
 rekordów nie odtwarza stanu agentów ani pamięci LLM.
 
+[Analiza zapisanych trajektorii](docs/DESIGN.md#analiza-zapisanego-przebiegu-4)
+oblicza miary i klasyfikuje wynik przebiegu klasycznego lub LLM.
+
 ## Prototyp modeli klasycznych (#3)
 
 Deffuant, synchroniczny HK i Baumann activity-driven: [uruchomienie i założenia](docs/CLASSICAL.md).
