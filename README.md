@@ -97,92 +97,64 @@ Małe przebiegi CPU, bez LLM; wspólny protokół danych `opinionlab`.
 
 ## Lokalna symulacja agentów LLM (#5)
 
-Scenariusz [llm-smoke.json](scenarios/llm-smoke.json) ma pięć person, po jednej na
-każdą kategorię opinii, oraz dziesięć kontaktów zapisanych w pięciu rundach.
-Kolejność kontaktów powstała przez losowanie z posortowanej listy skierowanych
-krawędzi pełnego grafu, z powtórzeniami i ziarnem 5. Akceptacja wymiany od razu
-aktualizuje opinię odbiorcy oraz pamięć obu uczestników. Ziarno generowania 7
-służy do wyznaczenia osobnego ziarna każdej próby. Model deklaruje pozycję i siłę.
+Scenariusz [llm-smoke.json](scenarios/llm-smoke.json) obejmuje pięć person i dziesięć rozmów.
+W [pilotażu porównawczym](scenarios/llm-classical.json) 20 agentów rozmawia w tych samych
+200 parach co w modelu klasycznym. Kierunek każdego kontaktu losujemy raz z ziarna interakcji.
+Obie temperatury korzystają z tego samego zapisanego harmonogramu.
+Wykresy w [archiwum](docs/legacy) pochodzą sprzed korekty. W tamtym harmonogramie
+czterech agentów nigdy nie otrzymało wiadomości, więc zachowało swoje rozbieżne opinie.
 
-### Instalacja i uruchomienie
+### Uruchomienie
 
-1. Zainstaluj zależności przez `uv sync --locked --group llm --group plot`. Pobierz
-   archiwum `llama-b12631-bin-macos-arm64.tar.gz` dla Apple Silicon lub wydanie
-   `b12631` dla własnej platformy. Po rozpakowaniu dodaj jego katalog do `PATH`.
-   Suma SHA-256 archiwum dla Apple Silicon to
+1. Zainstaluj zależności przez `uv sync --locked --group llm --group plot`.
+   Pobierz [llama.cpp b12631](https://github.com/ggml-org/llama.cpp/releases/tag/b12631)
+   dla swojej platformy i dodaj katalog z `llama-server` do `PATH`.
+   Suma SHA-256 archiwum `llama-b12631-bin-macos-arm64.tar.gz` to
    `8de65a20e743b27405f05e6f89c636b879fd040fdd2c9abd4730fc0632ca49a5`.
-   [Wydanie llama.cpp b12631](https://github.com/ggml-org/llama.cpp/releases/tag/b12631)
-2. Użyj pliku modelu z magazynu Ollamy. Jeśli modelu brakuje, pobierz go poleceniem
-   `ollama pull qwen3.5:9b` (wymaga uruchomionej Ollamy podczas pobierania).
-   Poniższe polecenia dotyczą domyślnego katalogu magazynu. Program symulacji
-   sprawdzi też sumę modelu wskazanego przez `llama-server`.
-   [Model Qwen3.5 9B w Ollamie](https://ollama.com/library/qwen3.5:9b)
+2. Pobierz [Qwen3.5 9B Q4_K_M](https://ollama.com/library/qwen3.5:9b) przez
+   `ollama pull qwen3.5:9b` lub wskaż ten sam plik GGUF. Symulator sprawdza sumę SHA-256 modelu.
+3. Uruchom serwer w pierwszym terminalu. Wstaw nazwę urządzenia z `llama-server --list-devices`
+   (np. `CUDA0` dla kompilacji NVIDIA z CUDA) lub `none` dla CPU. Dla mniejszej karty
+   można ograniczyć liczbę warstw na GPU przez `--gpu-layers`. Przy zmianie ustawień
+   wybierz inną nazwę pliku zamiast `runs/runtime.json`.
 
    ```sh
    qwen_sha=02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d
    QWEN_GGUF="$HOME/.ollama/models/blobs/sha256-$qwen_sha"
-   printf '%s  %s\n' "$qwen_sha" "$QWEN_GGUF" | shasum -a 256 -c
+   llama-server --list-devices
+   mkdir -p runs
+   uv run --locked --group llm python -m opinionlab.llm serve "$QWEN_GGUF" \
+     configs/llm-qwen3.5.json runs/runtime.json --device NAZWA_URZĄDZENIA --context-size 16384
    ```
 
-3. Uruchom serwer w pierwszym terminalu. Polecenie poniżej korzysta z Metal na
-   Apple Silicon. Przy przebiegu CPU użyj `--gpu-layers 0` i wpisz użyty sprzęt,
-   backend oraz polecenie do kopii [konfiguracji](configs/llm-qwen3.5.json).
-
-   ```sh
-   llama-server --model "$QWEN_GGUF" --alias qwen3.5:9b \
-     --host 127.0.0.1 --port 8080 --ctx-size 4096 --parallel 1 \
-     --no-context-shift --jinja --reasoning off --gpu-layers 99
-   ```
-
-4. Po załadowaniu modelu uruchom symulację w drugim terminalu.
+4. W drugim terminalu wykonaj próbę pięciu agentów. CLI wypisze katalog wyników.
 
    ```sh
    uv run --locked --group llm python -m opinionlab.llm run \
-     scenarios/llm-smoke.json configs/llm-qwen3.5.json --temperature 0.0
+     scenarios/llm-smoke.json runs/runtime.json --temperature 0.0
    ```
 
-   CLI wypisze katalog `runs/<id>`. Najpierw wykona lokalną próbę obu odpowiedzi,
-   potem odtworzy zapisany harmonogram. Oczekiwany ukończony przebieg ma
-   10 zdarzeń w `events.jsonl`, 20 wypowiedzi w `messages.jsonl`, 30 wierszy
-   danych w `snapshots.csv` i 55 w `trajectory.csv`. `attempts.jsonl` zawiera
-   również próbę wstępną i ewentualne ponowienia. `cost.json` zawiera czas,
-   liczbę prób i tokeny. W `review_sample.jsonl` znajdziesz próbkę do sprawdzenia,
-   a uwagi wpisz do `review_notes.md`, używając identyfikatorów wypowiedzi.
+   Aby powtórzyć pilotaż porównawczy, wykonaj oba przebiegi przy tym samym uruchomieniu serwera.
 
    ```sh
-   run_dir=runs/ID_Z_WYJSCIA_CLI
-   uv run --locked --group plot python -m opinionlab.analysis.plots \
-     "$run_dir" "$run_dir/trajectories.png"
-   uv run --locked --group llm python -m opinionlab.llm rebuild \
-     "$run_dir" "${run_dir}-replayed"
+   for temp in 0.0 0.8; do
+     uv run --locked --group llm python -m opinionlab.llm run \
+       scenarios/llm-classical.json runs/runtime.json --temperature "$temp" || break
+   done
    ```
 
-   Polecenie `rebuild` odtwarza eksporty z zatwierdzonych zdarzeń. Po awarii
-   uruchom je dopiero po zatrzymaniu procesu symulacji. W takim przypadku
-   może usunąć niedokończoną końcową linię dziennika.
+5. Ukończona próba pięciu agentów zawiera 10 zdarzeń, 20 wypowiedzi, 30 obserwacji
+   po rundach i 55 po kontaktach (w tym stan początkowy). Plik `cost.json` podaje czas,
+   próby i tokeny. Próbkę tekstów do oceny zapisujemy w `review_sample.jsonl`.
 
-### NVIDIA i CUDA
+   ```sh
+   run_dir=runs/ID_Z_WYJŚCIA_CLI
+   uv run --locked --group plot python -m opinionlab.analysis.plots "$run_dir" "$run_dir/trajectories.png"
+   uv run --locked --group llm python -m opinionlab.llm rebuild "$run_dir" "${run_dir}-replayed"
+   ```
 
-Na komputerze z kartą NVIDIA użyj `llama-server` b12631 z obsługą CUDA
-i sterownika zgodnego z tą kompilacją. Uruchom `llama-server --list-devices`
-i podaj wypisaną nazwę karty, np. `CUDA0`. [Kompilacja llama.cpp z CUDA](https://github.com/ggml-org/llama.cpp/blob/b12631/docs/build.md#cuda)
-
-W pierwszym terminalu wskaż lokalny plik GGUF tego samego modelu. Polecenie
-zapisze nowy plik z wybranym urządzeniem i ustawieniami serwera.
-
-```sh
-uv run --locked --group llm python -m opinionlab.llm serve "ścieżka/do/modelu.gguf" configs/llm-qwen3.5.json runtime-cuda.json --device CUDA0 --context-size 16384
-```
-
-Po załadowaniu modelu uruchom scenariusz w drugim terminalu.
-
-```sh
-uv run --locked --group llm python -m opinionlab.llm run scenarios/llm-classical.json runtime-cuda.json --temperature 0.0
-```
-
-Domyślnie `serve` przenosi wszystkie warstwy na wskazaną kartę. Przy mniejszej
-ilości VRAM możesz ograniczyć ich liczbę przez `--gpu-layers 20`. Urządzenie
-`none` uruchamia obliczenia na CPU.
+   Po przerwaniu symulacji uruchom `rebuild` po zatrzymaniu procesu.
+   Odzyskiwanie usuwa niedokończoną ostatnią linię dziennika.
 
 ### Zweryfikowany przebieg
 
