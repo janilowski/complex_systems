@@ -1,6 +1,6 @@
 {
   "schema_version": "1",
-  "scenario_id": "175d43f78ca247952ad6c1c1312b7bedeae16f74b255706bceede65c2aa9ac33",
+  "scenario_id": "0d5e9ed20d66804217342edda9d34ece1c398845fc46b896bd6ab50b998301c0",
   "topic": {
     "topic_id": "T02",
     "statement": "Praca zdalna powinna być domyślną formą pracy tam, gdzie obowiązki na to pozwalają.",
@@ -554,15 +554,15 @@
       "event_in_sweep": 0
     },
     {
-      "source": 9,
-      "target": 16,
+      "source": 16,
+      "target": 9,
       "event_id": 2,
       "sweep": 1,
       "event_in_sweep": 1
     },
     {
-      "source": 9,
-      "target": 12,
+      "source": 12,
+      "target": 9,
       "event_id": 3,
       "sweep": 1,
       "event_in_sweep": 2
@@ -575,8 +575,8 @@
       "event_in_sweep": 3
     },
     {
-      "source": 1,
-      "target": 3,
+      "source": 3,
+      "target": 1,
       "event_id": 5,
       "sweep": 1,
       "event_in_sweep": 4
@@ -589,8 +589,8 @@
       "event_in_sweep": 5
     },
     {
-      "source": 11,
-      "target": 12,
+      "source": 12,
+      "target": 11,
       "event_id": 7,
       "sweep": 1,
       "event_in_sweep": 6
@@ -617,8 +617,8 @@
       "event_in_sweep": 9
     },
     {
-      "source": 9,
-      "target": 10,
+      "source": 10,
+      "target": 9,
       "event_id": 11,
       "sweep": 1,
       "event_in_sweep": 10
@@ -631,8 +631,8 @@
       "event_in_sweep": 11
     },
     {
-      "source": 6,
-      "target": 15,
+      "source": 15,
+      "target": 6,
       "event_id": 13,
       "sweep": 1,
       "event_in_sweep": 12
@@ -645,15 +645,15 @@
       "event_in_sweep": 13
     },
     {
-      "source": 8,
-      "target": 16,
+      "source": 16,
+      "target": 8,
       "event_id": 15,
       "sweep": 1,
       "event_in_sweep": 14
     },
     {
-      "source": 0,
-      "target": 7,
+      "source": 7,
+      "target": 0,
       "event_id": 16,
       "sweep": 1,
       "event_in_sweep": 15
@@ -666,15 +666,15 @@
       "event_in_sweep": 16
     },
     {
-      "source": 10,
-      "target": 18,
+      "source": 18,
+      "target": 10,
       "event_id": 18,
       "sweep": 1,
       "event_in_sweep": 17
     },
     {
-      "source": 1,
-      "target": 8,
+      "source": 8,
+      "target": 1,
       "event_id": 19,
       "sweep": 1,
       "event_in_sweep": 18
@@ -694,8 +694,8 @@
       "event_in_sweep": 0
     },
     {
-      "source": 3,
-      "target": 10,
+      "source": 10,
+      "target": 3,
       "event_id": 22,
       "sweep": 2,
       "event_in_sweep": 1
@@ -729,8 +729,8 @@
       "event_in_sweep": 5
     },
     {
-      "source": 7,
-      "target": 10,
+      "source": 10,
+      "target": 7,
       "event_id": 27,
       "sweep": 2,
       "event_in_sweep": 6
@@ -750,8 +750,8 @@
       "event_in_sweep": 8
     },
     {
-      "source": 9,
-      "target": 12,
+      "source": 12,
+      "target": 9,
       "event_id": 30,
       "sweep": 2,
       "event_in_sweep": 9
@@ -785,22 +785,22 @@
       "event_in_sweep": 13
     },
     {
-      "source": 9,
-      "target": 14,
+      "source": 14,
+      "target": 9,
       "event_id": 35,
       "sweep": 2,
       "event_in_sweep": 14
     },
     {
-      "source": 1,
-      "target": 7,
+      "source": 7,
+      "target": 1,
       "event_id": 36,
       "sweep": 2,
       "event_in_sweep": 15
     },
     {
-      "source": 10,
-      "target": 18,
+      "source": 18,
+      "target": 10,
       "event_id": 37,
       "sweep": 2,
       "event_in_sweep": 16
@@ -813,29 +813,29 @@
       "event_in_sweep": 17
     },
     {
-      "source": 5,
-      "target": 15,
+      "source": 15,
+      "target": 5,
       "event_id": 39,
       "sweep": 2,
       "event_in_sweep": 18
     },
     {
-      "source": 5,
-      "target": 11,
+      "source": 11,
+      "target": 5,
       "event_id": 40,
       "sweep": 2,
       "event_in_sweep": 19
     },
     {
-      "source": 3,
-      "target": 14,
+      "source": 14,
+      "target": 3,
       "event_id": 41,
       "sweep": 3,
       "event_in_sweep": 0
     },
     {
-      "source": 2,
-      "target": 17,
+      "source": 17,
+      "target": 2,
       "event_id": 42,
       "sweep": 3,
       "event_in_sweep": 1
@@ -862,22 +862,22 @@
       "event_in_sweep": 4
     },
     {
-      "source": 12,
-      "target": 15,
+      "source": 15,
+      "target": 12,
       "event_id": 46,
       "sweep": 3,
       "event_in_sweep": 5
     },
     {
-      "source": 3,
-      "target": 19,
+      "source": 19,
+      "target": 3,
       "event_id": 47,
       "sweep": 3,
       "event_in_sweep": 6
     },
     {
-      "source": 5,
-      "target": 15,
+      "source": 15,
+      "target": 5,
       "event_id": 48,
       "sweep": 3,
       "event_in_sweep": 7
@@ -904,15 +904,15 @@
       "event_in_sweep": 10
     },
     {
-      "source": 16,
-      "target": 17,
+      "source": 17,
+      "target": 16,
       "event_id": 52,
       "sweep": 3,
       "event_in_sweep": 11
     },
     {
-      "source": 6,
-      "target": 19,
+      "source": 19,
+      "target": 6,
       "event_id": 53,
       "sweep": 3,
       "event_in_sweep": 12
@@ -932,22 +932,22 @@
       "event_in_sweep": 14
     },
     {
-      "source": 6,
-      "target": 14,
+      "source": 14,
+      "target": 6,
       "event_id": 56,
       "sweep": 3,
       "event_in_sweep": 15
     },
     {
-      "source": 7,
-      "target": 16,
+      "source": 16,
+      "target": 7,
       "event_id": 57,
       "sweep": 3,
       "event_in_sweep": 16
     },
     {
-      "source": 11,
-      "target": 16,
+      "source": 16,
+      "target": 11,
       "event_id": 58,
       "sweep": 3,
       "event_in_sweep": 17
@@ -960,15 +960,15 @@
       "event_in_sweep": 18
     },
     {
-      "source": 1,
-      "target": 7,
+      "source": 7,
+      "target": 1,
       "event_id": 60,
       "sweep": 3,
       "event_in_sweep": 19
     },
     {
-      "source": 7,
-      "target": 16,
+      "source": 16,
+      "target": 7,
       "event_id": 61,
       "sweep": 4,
       "event_in_sweep": 0
@@ -988,15 +988,15 @@
       "event_in_sweep": 2
     },
     {
-      "source": 5,
-      "target": 16,
+      "source": 16,
+      "target": 5,
       "event_id": 64,
       "sweep": 4,
       "event_in_sweep": 3
     },
     {
-      "source": 5,
-      "target": 16,
+      "source": 16,
+      "target": 5,
       "event_id": 65,
       "sweep": 4,
       "event_in_sweep": 4
@@ -1009,8 +1009,8 @@
       "event_in_sweep": 5
     },
     {
-      "source": 10,
-      "target": 18,
+      "source": 18,
+      "target": 10,
       "event_id": 67,
       "sweep": 4,
       "event_in_sweep": 6
@@ -1030,15 +1030,15 @@
       "event_in_sweep": 8
     },
     {
-      "source": 5,
-      "target": 16,
+      "source": 16,
+      "target": 5,
       "event_id": 70,
       "sweep": 4,
       "event_in_sweep": 9
     },
     {
-      "source": 1,
-      "target": 3,
+      "source": 3,
+      "target": 1,
       "event_id": 71,
       "sweep": 4,
       "event_in_sweep": 10
@@ -1051,8 +1051,8 @@
       "event_in_sweep": 11
     },
     {
-      "source": 1,
-      "target": 6,
+      "source": 6,
+      "target": 1,
       "event_id": 73,
       "sweep": 4,
       "event_in_sweep": 12
@@ -1065,15 +1065,15 @@
       "event_in_sweep": 13
     },
     {
-      "source": 10,
-      "target": 11,
+      "source": 11,
+      "target": 10,
       "event_id": 75,
       "sweep": 4,
       "event_in_sweep": 14
     },
     {
-      "source": 3,
-      "target": 15,
+      "source": 15,
+      "target": 3,
       "event_id": 76,
       "sweep": 4,
       "event_in_sweep": 15
@@ -1086,22 +1086,22 @@
       "event_in_sweep": 16
     },
     {
-      "source": 1,
-      "target": 3,
+      "source": 3,
+      "target": 1,
       "event_id": 78,
       "sweep": 4,
       "event_in_sweep": 17
     },
     {
-      "source": 1,
-      "target": 8,
+      "source": 8,
+      "target": 1,
       "event_id": 79,
       "sweep": 4,
       "event_in_sweep": 18
     },
     {
-      "source": 11,
-      "target": 16,
+      "source": 16,
+      "target": 11,
       "event_id": 80,
       "sweep": 4,
       "event_in_sweep": 19
@@ -1121,8 +1121,8 @@
       "event_in_sweep": 1
     },
     {
-      "source": 6,
-      "target": 15,
+      "source": 15,
+      "target": 6,
       "event_id": 83,
       "sweep": 5,
       "event_in_sweep": 2
@@ -1135,15 +1135,15 @@
       "event_in_sweep": 3
     },
     {
-      "source": 4,
-      "target": 19,
+      "source": 19,
+      "target": 4,
       "event_id": 85,
       "sweep": 5,
       "event_in_sweep": 4
     },
     {
-      "source": 8,
-      "target": 12,
+      "source": 12,
+      "target": 8,
       "event_id": 86,
       "sweep": 5,
       "event_in_sweep": 5
@@ -1156,8 +1156,8 @@
       "event_in_sweep": 6
     },
     {
-      "source": 5,
-      "target": 9,
+      "source": 9,
+      "target": 5,
       "event_id": 88,
       "sweep": 5,
       "event_in_sweep": 7
@@ -1170,8 +1170,8 @@
       "event_in_sweep": 8
     },
     {
-      "source": 1,
-      "target": 7,
+      "source": 7,
+      "target": 1,
       "event_id": 90,
       "sweep": 5,
       "event_in_sweep": 9
@@ -1198,8 +1198,8 @@
       "event_in_sweep": 12
     },
     {
-      "source": 8,
-      "target": 13,
+      "source": 13,
+      "target": 8,
       "event_id": 94,
       "sweep": 5,
       "event_in_sweep": 13
@@ -1219,15 +1219,15 @@
       "event_in_sweep": 15
     },
     {
-      "source": 11,
-      "target": 16,
+      "source": 16,
+      "target": 11,
       "event_id": 97,
       "sweep": 5,
       "event_in_sweep": 16
     },
     {
-      "source": 5,
-      "target": 16,
+      "source": 16,
+      "target": 5,
       "event_id": 98,
       "sweep": 5,
       "event_in_sweep": 17
@@ -1247,15 +1247,15 @@
       "event_in_sweep": 19
     },
     {
-      "source": 8,
-      "target": 15,
+      "source": 15,
+      "target": 8,
       "event_id": 101,
       "sweep": 6,
       "event_in_sweep": 0
     },
     {
-      "source": 11,
-      "target": 12,
+      "source": 12,
+      "target": 11,
       "event_id": 102,
       "sweep": 6,
       "event_in_sweep": 1
@@ -1268,15 +1268,15 @@
       "event_in_sweep": 2
     },
     {
-      "source": 9,
-      "target": 17,
+      "source": 17,
+      "target": 9,
       "event_id": 104,
       "sweep": 6,
       "event_in_sweep": 3
     },
     {
-      "source": 8,
-      "target": 15,
+      "source": 15,
+      "target": 8,
       "event_id": 105,
       "sweep": 6,
       "event_in_sweep": 4
@@ -1296,8 +1296,8 @@
       "event_in_sweep": 6
     },
     {
-      "source": 3,
-      "target": 6,
+      "source": 6,
+      "target": 3,
       "event_id": 108,
       "sweep": 6,
       "event_in_sweep": 7
@@ -1317,15 +1317,15 @@
       "event_in_sweep": 9
     },
     {
-      "source": 5,
-      "target": 12,
+      "source": 12,
+      "target": 5,
       "event_id": 111,
       "sweep": 6,
       "event_in_sweep": 10
     },
     {
-      "source": 7,
-      "target": 10,
+      "source": 10,
+      "target": 7,
       "event_id": 112,
       "sweep": 6,
       "event_in_sweep": 11
@@ -1359,8 +1359,8 @@
       "event_in_sweep": 15
     },
     {
-      "source": 7,
-      "target": 18,
+      "source": 18,
+      "target": 7,
       "event_id": 117,
       "sweep": 6,
       "event_in_sweep": 16
@@ -1394,8 +1394,8 @@
       "event_in_sweep": 0
     },
     {
-      "source": 4,
-      "target": 11,
+      "source": 11,
+      "target": 4,
       "event_id": 122,
       "sweep": 7,
       "event_in_sweep": 1
@@ -1415,22 +1415,22 @@
       "event_in_sweep": 3
     },
     {
-      "source": 0,
-      "target": 16,
+      "source": 16,
+      "target": 0,
       "event_id": 125,
       "sweep": 7,
       "event_in_sweep": 4
     },
     {
-      "source": 11,
-      "target": 16,
+      "source": 16,
+      "target": 11,
       "event_id": 126,
       "sweep": 7,
       "event_in_sweep": 5
     },
     {
-      "source": 2,
-      "target": 9,
+      "source": 9,
+      "target": 2,
       "event_id": 127,
       "sweep": 7,
       "event_in_sweep": 6
@@ -1443,15 +1443,15 @@
       "event_in_sweep": 7
     },
     {
-      "source": 8,
-      "target": 12,
+      "source": 12,
+      "target": 8,
       "event_id": 129,
       "sweep": 7,
       "event_in_sweep": 8
     },
     {
-      "source": 10,
-      "target": 19,
+      "source": 19,
+      "target": 10,
       "event_id": 130,
       "sweep": 7,
       "event_in_sweep": 9
@@ -1464,8 +1464,8 @@
       "event_in_sweep": 10
     },
     {
-      "source": 10,
-      "target": 18,
+      "source": 18,
+      "target": 10,
       "event_id": 132,
       "sweep": 7,
       "event_in_sweep": 11
@@ -1485,8 +1485,8 @@
       "event_in_sweep": 13
     },
     {
-      "source": 7,
-      "target": 15,
+      "source": 15,
+      "target": 7,
       "event_id": 135,
       "sweep": 7,
       "event_in_sweep": 14
@@ -1499,8 +1499,8 @@
       "event_in_sweep": 15
     },
     {
-      "source": 1,
-      "target": 18,
+      "source": 18,
+      "target": 1,
       "event_id": 137,
       "sweep": 7,
       "event_in_sweep": 16
@@ -1520,8 +1520,8 @@
       "event_in_sweep": 18
     },
     {
-      "source": 1,
-      "target": 18,
+      "source": 18,
+      "target": 1,
       "event_id": 140,
       "sweep": 7,
       "event_in_sweep": 19
@@ -1534,15 +1534,15 @@
       "event_in_sweep": 0
     },
     {
-      "source": 3,
-      "target": 15,
+      "source": 15,
+      "target": 3,
       "event_id": 142,
       "sweep": 8,
       "event_in_sweep": 1
     },
     {
-      "source": 3,
-      "target": 14,
+      "source": 14,
+      "target": 3,
       "event_id": 143,
       "sweep": 8,
       "event_in_sweep": 2
@@ -1562,8 +1562,8 @@
       "event_in_sweep": 4
     },
     {
-      "source": 4,
-      "target": 11,
+      "source": 11,
+      "target": 4,
       "event_id": 146,
       "sweep": 8,
       "event_in_sweep": 5
@@ -1583,22 +1583,22 @@
       "event_in_sweep": 7
     },
     {
-      "source": 5,
-      "target": 15,
+      "source": 15,
+      "target": 5,
       "event_id": 149,
       "sweep": 8,
       "event_in_sweep": 8
     },
     {
-      "source": 3,
-      "target": 14,
+      "source": 14,
+      "target": 3,
       "event_id": 150,
       "sweep": 8,
       "event_in_sweep": 9
     },
     {
-      "source": 10,
-      "target": 11,
+      "source": 11,
+      "target": 10,
       "event_id": 151,
       "sweep": 8,
       "event_in_sweep": 10
@@ -1611,8 +1611,8 @@
       "event_in_sweep": 11
     },
     {
-      "source": 1,
-      "target": 3,
+      "source": 3,
+      "target": 1,
       "event_id": 153,
       "sweep": 8,
       "event_in_sweep": 12
@@ -1625,8 +1625,8 @@
       "event_in_sweep": 13
     },
     {
-      "source": 8,
-      "target": 9,
+      "source": 9,
+      "target": 8,
       "event_id": 155,
       "sweep": 8,
       "event_in_sweep": 14
@@ -1646,15 +1646,15 @@
       "event_in_sweep": 16
     },
     {
-      "source": 9,
-      "target": 13,
+      "source": 13,
+      "target": 9,
       "event_id": 158,
       "sweep": 8,
       "event_in_sweep": 17
     },
     {
-      "source": 7,
-      "target": 16,
+      "source": 16,
+      "target": 7,
       "event_id": 159,
       "sweep": 8,
       "event_in_sweep": 18
@@ -1681,8 +1681,8 @@
       "event_in_sweep": 1
     },
     {
-      "source": 8,
-      "target": 12,
+      "source": 12,
+      "target": 8,
       "event_id": 163,
       "sweep": 9,
       "event_in_sweep": 2
@@ -1709,15 +1709,15 @@
       "event_in_sweep": 5
     },
     {
-      "source": 3,
-      "target": 15,
+      "source": 15,
+      "target": 3,
       "event_id": 167,
       "sweep": 9,
       "event_in_sweep": 6
     },
     {
-      "source": 16,
-      "target": 17,
+      "source": 17,
+      "target": 16,
       "event_id": 168,
       "sweep": 9,
       "event_in_sweep": 7
@@ -1730,36 +1730,36 @@
       "event_in_sweep": 8
     },
     {
-      "source": 9,
-      "target": 10,
+      "source": 10,
+      "target": 9,
       "event_id": 170,
       "sweep": 9,
       "event_in_sweep": 9
     },
     {
-      "source": 5,
-      "target": 9,
+      "source": 9,
+      "target": 5,
       "event_id": 171,
       "sweep": 9,
       "event_in_sweep": 10
     },
     {
-      "source": 5,
-      "target": 11,
+      "source": 11,
+      "target": 5,
       "event_id": 172,
       "sweep": 9,
       "event_in_sweep": 11
     },
     {
-      "source": 0,
-      "target": 7,
+      "source": 7,
+      "target": 0,
       "event_id": 173,
       "sweep": 9,
       "event_in_sweep": 12
     },
     {
-      "source": 5,
-      "target": 11,
+      "source": 11,
+      "target": 5,
       "event_id": 174,
       "sweep": 9,
       "event_in_sweep": 13
@@ -1779,22 +1779,22 @@
       "event_in_sweep": 15
     },
     {
-      "source": 4,
-      "target": 11,
+      "source": 11,
+      "target": 4,
       "event_id": 177,
       "sweep": 9,
       "event_in_sweep": 16
     },
     {
-      "source": 3,
-      "target": 19,
+      "source": 19,
+      "target": 3,
       "event_id": 178,
       "sweep": 9,
       "event_in_sweep": 17
     },
     {
-      "source": 9,
-      "target": 16,
+      "source": 16,
+      "target": 9,
       "event_id": 179,
       "sweep": 9,
       "event_in_sweep": 18
@@ -1807,8 +1807,8 @@
       "event_in_sweep": 19
     },
     {
-      "source": 11,
-      "target": 12,
+      "source": 12,
+      "target": 11,
       "event_id": 181,
       "sweep": 10,
       "event_in_sweep": 0
@@ -1821,8 +1821,8 @@
       "event_in_sweep": 1
     },
     {
-      "source": 12,
-      "target": 15,
+      "source": 15,
+      "target": 12,
       "event_id": 183,
       "sweep": 10,
       "event_in_sweep": 2
@@ -1842,22 +1842,22 @@
       "event_in_sweep": 4
     },
     {
-      "source": 4,
-      "target": 14,
+      "source": 14,
+      "target": 4,
       "event_id": 186,
       "sweep": 10,
       "event_in_sweep": 5
     },
     {
-      "source": 4,
-      "target": 11,
+      "source": 11,
+      "target": 4,
       "event_id": 187,
       "sweep": 10,
       "event_in_sweep": 6
     },
     {
-      "source": 7,
-      "target": 16,
+      "source": 16,
+      "target": 7,
       "event_id": 188,
       "sweep": 10,
       "event_in_sweep": 7
@@ -1870,15 +1870,15 @@
       "event_in_sweep": 8
     },
     {
-      "source": 9,
-      "target": 13,
+      "source": 13,
+      "target": 9,
       "event_id": 190,
       "sweep": 10,
       "event_in_sweep": 9
     },
     {
-      "source": 1,
-      "target": 4,
+      "source": 4,
+      "target": 1,
       "event_id": 191,
       "sweep": 10,
       "event_in_sweep": 10
@@ -1891,29 +1891,29 @@
       "event_in_sweep": 11
     },
     {
-      "source": 9,
-      "target": 10,
+      "source": 10,
+      "target": 9,
       "event_id": 193,
       "sweep": 10,
       "event_in_sweep": 12
     },
     {
-      "source": 8,
-      "target": 15,
+      "source": 15,
+      "target": 8,
       "event_id": 194,
       "sweep": 10,
       "event_in_sweep": 13
     },
     {
-      "source": 8,
-      "target": 15,
+      "source": 15,
+      "target": 8,
       "event_id": 195,
       "sweep": 10,
       "event_in_sweep": 14
     },
     {
-      "source": 5,
-      "target": 9,
+      "source": 9,
+      "target": 5,
       "event_id": 196,
       "sweep": 10,
       "event_in_sweep": 15
@@ -1926,8 +1926,8 @@
       "event_in_sweep": 16
     },
     {
-      "source": 5,
-      "target": 15,
+      "source": 15,
+      "target": 5,
       "event_id": 198,
       "sweep": 10,
       "event_in_sweep": 17

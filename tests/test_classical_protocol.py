@@ -31,6 +31,16 @@ class ClassicalProtocolTests(unittest.TestCase):
         self.scenario.scenario_id = scenario_hash(self.scenario)
         self.models["baumann"].parameters.update(activity=[0.0, 0.0], K=0.0)
 
+    def test_shared_pilot_schedule_gives_every_agent_both_roles(self):
+        classical, _ = prepare(json.loads(Path("examples/classical.json").read_text()))
+        llm = read_json("scenarios/llm-classical.json", Scenario)
+        self.assertEqual(classical.schedule, llm.schedule)
+        self.assertEqual(llm.scenario_id, scenario_hash(llm))
+
+        agents = set(range(llm.n_agents))
+        self.assertEqual({event.target for event in llm.schedule}, agents)
+        self.assertEqual({event.source for event in llm.schedule}, agents)
+
     def test_shared_json_and_csv_roundtrip(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
