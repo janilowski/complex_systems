@@ -94,3 +94,101 @@ Deffuant, synchroniczny HK i Baumann activity-driven: [uruchomienie i założeni
 Małe przebiegi CPU, bez LLM; wspólny protokół danych `opinionlab`.
 
 ![Pilotaż: trajektorie opinii 20 agentów](docs/pilot.png)
+
+## Lokalna symulacja agentów LLM (#5)
+
+Scenariusz [llm-smoke.json](scenarios/llm-smoke.json) obejmuje pięć person i dziesięć rozmów.
+W [pilotażu porównawczym](scenarios/llm-classical.json) 20 agentów rozmawia w tych samych
+200 parach co w modelu klasycznym. Kierunek każdego kontaktu losujemy raz z ziarna interakcji.
+Obie temperatury korzystają z tego samego zapisanego harmonogramu.
+Wykresy w [archiwum](docs/legacy) pochodzą sprzed korekty. W tamtym harmonogramie
+czterech agentów nigdy nie otrzymało wiadomości, więc zachowało swoje rozbieżne opinie.
+
+### Wyniki dla dwóch temperatur
+
+Na M1 Max (Metal) uruchomiliśmy Qwen3.5 9B Q4_K_M raz dla każdej temperatury, z tym samym
+harmonogramem i ziarnem generowania 0. Kolumny od −2 do +2 podają liczbę agentów według
+deklarowanego stanowiska wobec pracy zdalnej, od silnego sprzeciwu do silnego poparcia.
+
+| Temperatura | −2 | −1 | 0 | +1 | +2 | Rozmowy ze zmianą opinii | Czas | Pliki |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Stan początkowy | 3 | 8 | 4 | 2 | 3 | | | |
+| 0,0 | 3 | 4 | 2 | 3 | 8 | 6 z 200 | 27 min 06 s | [Wykres](results/llm-pilot/temp-0.0.png) · [Dane](results/llm-pilot/temp-0.0.tar.gz) |
+| 0,8 | 11 | 1 | 3 | 0 | 5 | 14 z 200 | 27 min 39 s | [Wykres](results/llm-pilot/temp-0.8.png) · [Dane](results/llm-pilot/temp-0.8.tar.gz) |
+
+Ostatnia zmiana nastąpiła w rozmowie 26 przy temperaturze 0,0 i w rozmowie 150 przy 0,8.
+Oba przebiegi objęły wszystkie 200 rozmów. Przy 0,8 jedna odpowiedź wymagała ponowienia.
+Ocena wpływu temperatury wymaga powtórzeń na innych ziarnach.
+
+Archiwa zawierają scenariusz, prompty, pełny dziennik wywołań, wypowiedzi, trajektorie i koszt.
+Ścieżki do modelu w publicznym pliku `runtime.json` są względne wobec katalogu projektu.
+Poniższe polecenia odtwarzają wyniki dla temperatury 0,8 z zapisanego dziennika.
+
+```sh
+mkdir -p runs
+tar -xzf results/llm-pilot/temp-0.8.tar.gz -C runs
+uv run --locked --group llm python -m opinionlab.llm rebuild runs/temp-0.8 runs/replay-0.8
+uv run --locked --group plot python -m opinionlab.analysis.plots runs/replay-0.8 runs/replay-0.8.png
+```
+
+### Uruchomienie
+
+1. Zainstaluj zależności przez `uv sync --locked --group llm --group plot`.
+   Pobierz [llama.cpp b12631](https://github.com/ggml-org/llama.cpp/releases/tag/b12631)
+   dla swojej platformy i dodaj katalog z `llama-server` do `PATH`.
+   Suma SHA-256 archiwum `llama-b12631-bin-macos-arm64.tar.gz` to
+   `8de65a20e743b27405f05e6f89c636b879fd040fdd2c9abd4730fc0632ca49a5`.
+2. Pobierz [Qwen3.5 9B Q4_K_M](https://ollama.com/library/qwen3.5:9b) przez
+   `ollama pull qwen3.5:9b` lub wskaż ten sam plik GGUF. Symulator sprawdza sumę SHA-256 modelu.
+3. Uruchom serwer w pierwszym terminalu. Wstaw nazwę urządzenia z `llama-server --list-devices`
+   (np. `CUDA0` dla kompilacji NVIDIA z CUDA) lub `none` dla CPU. Dla mniejszej karty
+   można ograniczyć liczbę warstw na GPU przez `--gpu-layers`. Przy zmianie ustawień
+   wybierz inną nazwę pliku zamiast `runs/runtime.json`.
+
+   ```sh
+   qwen_sha=02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d
+   QWEN_GGUF="$HOME/.ollama/models/blobs/sha256-$qwen_sha"
+   llama-server --list-devices
+   mkdir -p runs
+   uv run --locked --group llm python -m opinionlab.llm serve "$QWEN_GGUF" \
+     configs/llm-qwen3.5.json runs/runtime.json --device NAZWA_URZĄDZENIA --context-size 16384
+   ```
+
+4. W drugim terminalu wykonaj próbę pięciu agentów. CLI wypisze katalog wyników.
+
+   ```sh
+   uv run --locked --group llm python -m opinionlab.llm run \
+     scenarios/llm-smoke.json runs/runtime.json --temperature 0.0
+   ```
+
+   Aby powtórzyć pilotaż porównawczy, użyj tych samych ustawień serwera dla obu temperatur.
+
+   ```sh
+   for temp in 0.0 0.8; do
+     uv run --locked --group llm python -m opinionlab.llm run \
+       scenarios/llm-classical.json runs/runtime.json --temperature "$temp" || break
+   done
+   ```
+
+5. Ukończona próba pięciu agentów zawiera 10 zdarzeń, 20 wypowiedzi, 30 obserwacji
+   po rundach i 55 po kontaktach (w tym stan początkowy). Plik `cost.json` podaje czas,
+   próby i tokeny. Próbkę tekstów do oceny zapisujemy w `review_sample.jsonl`.
+
+   ```sh
+   run_dir=runs/ID_Z_WYJŚCIA_CLI
+   uv run --locked --group plot python -m opinionlab.analysis.plots "$run_dir" "$run_dir/trajectories.png"
+   uv run --locked --group llm python -m opinionlab.llm rebuild "$run_dir" "${run_dir}-replayed"
+   ```
+
+   Po przerwaniu symulacji uruchom `rebuild` po zatrzymaniu procesu.
+   Odzyskiwanie usuwa niedokończoną ostatnią linię dziennika.
+
+### Zweryfikowany przebieg
+
+Qwen3.5 9B Q4_K_M z lokalnego magazynu Ollamy, llama.cpp `b12631`, Apple M1
+z 16 GB RAM i Metal. Przy temperaturze 0,0 uzyskano wszystkie 10 wymian,
+20 wypowiedzi i pełne trajektorie. Przebieg wraz z próbą wstępną trwał około
+255 s i objął 22 wywołania, 10 670 tokenów wejścia i 1 643 tokeny wyjścia.
+Odtworzenie z dziennika dało identyczne pliki trajektorii i aktualizacji.
+W ręcznej próbce kierunek zgadzał się z treścią we wszystkich 10 wypowiedziach.
+Siłę `2` trudno było potwierdzić na podstawie ośmiu krótkich wypowiedzi.

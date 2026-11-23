@@ -20,9 +20,14 @@ def prepare(config) -> tuple[schemas.Scenario, dict[str, schemas.ModelConfig]]:
              "SBM": nx.stochastic_block_model}[base["network_type"]](seed=seeds["network"], **base["network_params"])
     n, edges = len(graph), list(graph.edges())
     rng = np.random.default_rng(seeds["interaction"])
+    # Draw roles independently so the classical pilot keeps the same pairs.
+    role_rng = rng.spawn(1)[0]
     exposures = base["exposures_per_sweep"] if edges else 0
-    schedule = [[edges[k] for k in rng.integers(len(edges), size=exposures)] if edges else []
-                for _ in range(base["n_sweeps"])]
+    schedule = []
+    for _ in range(base["n_sweeps"]):
+        pairs = [edges[k] for k in rng.integers(len(edges), size=exposures)] if edges else []
+        schedule.append([pair[::-1] if role_rng.integers(2) else pair for pair in pairs])
+
     q = 1 - params["gamma"]
     low = params["activity_min"] ** q
     params["activity"] = ((low + np.random.default_rng(seeds["activity"]).random(n) * (1 - low)) ** (1 / q)).tolist()

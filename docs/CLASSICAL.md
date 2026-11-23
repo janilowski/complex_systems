@@ -56,7 +56,8 @@ na `[activity_min,1]`; `m=3` zamiast 10 z publikacji ogranicza koszt małego pil
 `dt` musi dzielić jednostkę czasu; jego zmiana zmienia także częstość kontaktów.
 Osie czasu nie są równoważne. Kwantyzacja używa wspólnych progów
 `[-0.75,-0.25,0.25,0.75]`, równość trafia do wyższej kategorii; `norm=bin/2`.
-Tryb to `native_dynamics`; wspólne ekspozycje i integracja LLM pozostają otwarte.
+W trybie `native_dynamics` Deffuant korzysta z tych samych par co [pilotaż LLM](../scenarios/llm-classical.json).
+HK aktualizuje całą sieć synchronicznie, a Baumann losuje własne kontakty.
 
 Źródła: [Deffuant](https://doi.org/10.1142/S0219525900000078),
 [HK, BC i §4.1](https://www.jasss.org/5/3/2/2.pdf),

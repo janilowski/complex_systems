@@ -206,3 +206,19 @@ Wyniki pokazujemy jako trajektorie agentów, przebieg średniej i polaryzacji, h
 Modele porównujemy parami na wspólnych scenariuszach. Raportujemy średnie i 95-procentowe przedziały ufności, uwzględniając grupowanie powtórzeń według scenariusza.
 
 Dodatkowo dopasowujemy próg ufności i współczynnik kompromisu Deffuanta do trajektorii LLM. Dopasowanie i ocenę wykonujemy na osobnych scenariuszach. Podobna trajektoria nie oznacza, że oba modele mają ten sam mechanizm.
+
+## Lokalny pilotaż agentów LLM
+
+LangChain wywołuje lokalny model Qwen przez llama.cpp. Każdy agent zna swoją personę,
+początkową i obecną opinię oraz historię własnych rozmów. W pilotażu porównawczym
+zachowujemy kolejność par z modelu klasycznego. Dla każdej pary losujemy, kto mówi,
+a kto odpowiada, i zapisujemy role w harmonogramie wspólnym dla obu temperatur.
+
+Mówiący wyraża swoją obecną opinię. Odbiorca czyta tę wypowiedź i podaje własną opinię
+po jej przeczytaniu. Dopiero po zatwierdzeniu obu wypowiedzi rozmowa trafia do pamięci
+uczestników, a opinia odbiorcy staje się widoczna w następnym kontakcie.
+Po wyczerpaniu prób przebieg kończy się błędem. Trajektorie można odtworzyć z dziennika
+zatwierdzonych zdarzeń i wypowiedzi.
+
+Kierunek i siłę stanowiska podaje sam model. Ręczna ocena próbki sprawdza, czy tekst
+uzasadnia deklarowaną opinię. Szczegóły pomiaru i komendy odtworzenia zawiera [README](../README.md).

@@ -34,9 +34,27 @@ class Seeds(StrictModel):
     dynamics: int | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+class Opinion(StrictModel):
+    model_config = ConfigDict(strict=True)
+
+    position: Literal["oppose", "neutral", "support"]
+    strength: int = Field(ge=0, le=2)
+
+    @model_validator(mode="after")
+    def check_strength(self) -> Self:
+        if (self.position == "neutral") != (self.strength == 0):
+            raise ValueError("neutral requires strength 0; other positions require 1 or 2")
+        return self
+
+    @property
+    def category(self) -> int:
+        return -self.strength if self.position == "oppose" else self.strength
+
 class AgentSpec(StrictModel):
     agent_id: NodeId
     persona_id: str
+    persona_text: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    initial_opinion: Opinion | None = Field(default=None, exclude_if=lambda value: value is None)
     initial_bin: OpinionBin
     initial_norm: float = Field(ge=-1, le=1)
     initial_raw: float | None = None
@@ -46,6 +64,8 @@ class AgentSpec(StrictModel):
     def check_opinions(self) -> Self:
         if self.initial_norm != self.initial_bin / 2:
             raise ValueError("initial_norm must equal initial_bin / 2")
+        if self.initial_opinion is not None and self.initial_opinion.category != self.initial_bin:
+            raise ValueError("initial_opinion must match initial_bin")
         return self
 
 
@@ -353,6 +373,8 @@ class LLMMessage(StrictModel):
     stance_self_reported: OpinionBin | None = None
     stance_classified: OpinionBin | None = None
 
+    opinion: Opinion | None = Field(default=None, exclude_if=lambda value: value is None)
+
     classifier_id: str | None = None
     classifier_version: str | None = None
 
@@ -385,6 +407,14 @@ class LLMCall(StrictModel):
 
     provider_request_id: str | None = None
     status: Literal["ok", "failed"]
+
+    request: dict | None = None
+    rendered_prompt: str | None = None
+    prompt_tokens_checked: int | None = None
+    raw_response: str | None = None
+    finish_reason: str | None = None
+    timings: dict | None = None
+    error: str | None = None
 
 
 class MetricRow(StrictModel):
