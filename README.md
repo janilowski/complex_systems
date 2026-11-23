@@ -104,6 +104,33 @@ Obie temperatury korzystają z tego samego zapisanego harmonogramu.
 Wykresy w [archiwum](docs/legacy) pochodzą sprzed korekty. W tamtym harmonogramie
 czterech agentów nigdy nie otrzymało wiadomości, więc zachowało swoje rozbieżne opinie.
 
+### Wyniki dla dwóch temperatur
+
+Na M1 Max (Metal) uruchomiliśmy Qwen3.5 9B Q4_K_M raz dla każdej temperatury, z tym samym
+harmonogramem i ziarnem generowania 0. Kolumny od −2 do +2 podają liczbę agentów według
+deklarowanego stanowiska wobec pracy zdalnej, od silnego sprzeciwu do silnego poparcia.
+
+| Temperatura | −2 | −1 | 0 | +1 | +2 | Rozmowy ze zmianą opinii | Czas | Pliki |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Stan początkowy | 3 | 8 | 4 | 2 | 3 | | | |
+| 0,0 | 3 | 4 | 2 | 3 | 8 | 6 z 200 | 27 min 06 s | [Wykres](results/llm-pilot/temp-0.0.png) · [Dane](results/llm-pilot/temp-0.0.tar.gz) |
+| 0,8 | 11 | 1 | 3 | 0 | 5 | 14 z 200 | 27 min 39 s | [Wykres](results/llm-pilot/temp-0.8.png) · [Dane](results/llm-pilot/temp-0.8.tar.gz) |
+
+Ostatnia zmiana nastąpiła w rozmowie 26 przy temperaturze 0,0 i w rozmowie 150 przy 0,8.
+Oba przebiegi objęły wszystkie 200 rozmów. Przy 0,8 jedna odpowiedź wymagała ponowienia.
+Ocena wpływu temperatury wymaga powtórzeń na innych ziarnach.
+
+Archiwa zawierają scenariusz, prompty, pełny dziennik wywołań, wypowiedzi, trajektorie i koszt.
+Ścieżki do modelu w publicznym pliku `runtime.json` są względne wobec katalogu projektu.
+Poniższe polecenia odtwarzają wyniki dla temperatury 0,8 z zapisanego dziennika.
+
+```sh
+mkdir -p runs
+tar -xzf results/llm-pilot/temp-0.8.tar.gz -C runs
+uv run --locked --group llm python -m opinionlab.llm rebuild runs/temp-0.8 runs/replay-0.8
+uv run --locked --group plot python -m opinionlab.analysis.plots runs/replay-0.8 runs/replay-0.8.png
+```
+
 ### Uruchomienie
 
 1. Zainstaluj zależności przez `uv sync --locked --group llm --group plot`.
@@ -134,7 +161,7 @@ czterech agentów nigdy nie otrzymało wiadomości, więc zachowało swoje rozbi
      scenarios/llm-smoke.json runs/runtime.json --temperature 0.0
    ```
 
-   Aby powtórzyć pilotaż porównawczy, wykonaj oba przebiegi przy tym samym uruchomieniu serwera.
+   Aby powtórzyć pilotaż porównawczy, użyj tych samych ustawień serwera dla obu temperatur.
 
    ```sh
    for temp in 0.0 0.8; do
