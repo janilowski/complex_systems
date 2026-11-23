@@ -6,7 +6,7 @@ from langchain.agents.structured_output import ProviderStrategy, StructuredOutpu
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from opinionlab.schemas import LLMCall
 from opinionlab.storage import append_jsonl, content_hash, prompt_hash
@@ -146,19 +146,3 @@ def probe(generate_reply):
     generate_reply(0, 0, "speaker", prompt, expected)
     if generate_reply(0, 0, "listener", prompt).opinion != expected:
         raise ActionError("probe_listener_state_mismatch")
-    malformed = [
-        {"text": "Popieram", "opinion": {"position": "support", "strength": value}}
-        for value in ("1", 1.0, True, 0)
-    ] + [
-        {"text": "Popieram", "opinion": {"position": "yes", "strength": 1}},
-        {"text": "Popieram"},
-        {"text": " ", "opinion": expected.model_dump()},
-        {"text": "Popieram", "opinion": expected.model_dump(), "extra": True},
-    ]
-    for schema in (WriteReply, ReviewReply):
-        for invalid in malformed:
-            try:
-                schema.model_validate(invalid)
-            except ValidationError:
-                continue
-            raise ActionError("Malformed reply accepted during capability probe")

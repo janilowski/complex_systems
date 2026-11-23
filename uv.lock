@@ -162,6 +162,8 @@ dependencies = [
 llm = [
     { name = "httpx" },
     { name = "langchain" },
+    { name = "langchain-core" },
+    { name = "langsmith" },
 ]
 plot = [
     { name = "matplotlib" },
@@ -178,6 +180,8 @@ requires-dist = [
 llm = [
     { name = "httpx", specifier = "==0.28.1" },
     { name = "langchain", specifier = "==1.5.2" },
+    { name = "langchain-core", specifier = "==1.8.4" },
+    { name = "langsmith", specifier = "==0.16.0" },
 ]
 plot = [{ name = "matplotlib", specifier = ">=3.11.2" }]
 
