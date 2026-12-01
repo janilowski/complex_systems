@@ -1,4 +1,5 @@
 import argparse
+import os
 import platform
 import subprocess
 from datetime import datetime
@@ -16,8 +17,8 @@ from opinionlab import schemas, storage
 from opinionlab.analysis.review import review_sample
 
 from .agent import load_prompts, prompt_hashes
-from .backend import LlamaChat, generate, probe
-from .schemas import RunCost, RunDetails, Runtime
+from .backend import LlamaChat, OpenAIChat, generate, probe
+from .schemas import OpenAIRuntime, RunCost, RunDetails, Runtime
 from .server import serve
 from .simulation import export, now, simulate
 
@@ -60,14 +61,7 @@ def save_cost(directory, manifest):
     ))
 
 
-def run(args, client, runtime):
-    scenario = storage.read_json(args.scenario, schemas.Scenario)
-    if scenario.scenario_id != storage.scenario_hash(scenario):
-        raise ValueError("Scenario ID does not match the scenario hash")
-    if any(not (agent.persona_text or "").strip() or agent.initial_opinion is None
-           for agent in scenario.agents):
-        raise ValueError("Every LLM agent needs persona_text and initial_opinion")
-    prompts = load_prompts(args.prompts)
+def verify_server(client, runtime):
     response = client.get("/props")
     response.raise_for_status()
     props = response.json()
@@ -85,18 +79,45 @@ def run(args, client, runtime):
         with model_path.with_name(filename).open("rb") as model_file:
             if file_digest(model_file, "sha256").hexdigest() != expected:
                 raise ValueError(f"GGUF hash mismatch: {filename}")
+    return props
+
+
+def run(args, client, runtime):
+    scenario = storage.read_json(args.scenario, schemas.Scenario)
+    if scenario.scenario_id != storage.scenario_hash(scenario):
+        raise ValueError("Scenario ID does not match the scenario hash")
+    if any(not (agent.persona_text or "").strip() or agent.initial_opinion is None
+           for agent in scenario.agents):
+        raise ValueError("Every LLM agent needs persona_text and initial_opinion")
+    prompts = load_prompts(args.prompts)
+    hosted = isinstance(runtime, OpenAIRuntime)
+    local_details = {}
+    if hosted:
+        parameters = {"temperature": None, "max_output_tokens": 1024}
+        sampling = {"max_completion_tokens": parameters["max_output_tokens"], "store": False}
+        if args.reasoning_effort is not None:
+            parameters["reasoning_effort"] = sampling["reasoning_effort"] = args.reasoning_effort
+        chat = OpenAIChat(client=client, model_id=runtime.model_id, options=sampling)
+        provider, revision, variant = "openai", None, "openai_cumulative"
+    else:
+        props = verify_server(client, runtime)
+        local_details = {"server_properties": props, "chat_template_hash": storage.prompt_hash(props["chat_template"])}
+        parameters = {"temperature": args.temperature, "top_p": 1.0, "max_output_tokens": 192}
+        sampling = {"temperature": args.temperature, "top_p": parameters["top_p"],
+                    "max_tokens": parameters["max_output_tokens"], "stream": False, "timings_per_token": True}
+        chat = LlamaChat(client=client, model_id=runtime.model_id, context_size=runtime.context_size,
+                         options=sampling.copy())
+        provider, revision, variant = "llama.cpp", runtime.model_revision, "llama_cpp_cumulative"
 
     model = schemas.ModelConfig(
-        model_family="llm", model_variant="llama_cpp_cumulative", protocol_mode="matched_exposure",
+        model_family="llm", model_variant=variant, protocol_mode="matched_exposure",
         implementation_version="1", parameters={
-            "temperature": args.temperature, "top_p": 1.0, "max_output_tokens": 192,
+            **parameters,
             "memory_type": "cumulative", "memory_policy": "all_committed_exchanges",
             "max_events": max(1, len(scenario.schedule)), "include_own_messages": True,
             "persona_condition": "distinct",
         },
     )
-    sampling = {"temperature": args.temperature, "top_p": 1.0, "max_tokens": 192,
-                "stream": False, "timings_per_token": True}
     run_id = uuid4().hex
     directory = args.runs / run_id
     directory.mkdir(parents=True)
@@ -107,8 +128,8 @@ def run(args, client, runtime):
         started_at=now(), git_commit=git_commit(), python_version=platform.python_version(),
         package_versions=package_versions(), scenario_hash=storage.scenario_hash(scenario),
         model_config_hash=storage.content_hash(model.model_dump(mode="json")),
-        prompt_hashes=prompt_hashes(prompts), provider="llama.cpp", provider_model=runtime.model_id,
-        model_revision=runtime.model_revision, llm_seed_supported=True,
+        prompt_hashes=prompt_hashes(prompts), provider=provider, provider_model=runtime.model_id,
+        model_revision=revision, llm_seed_supported=not hosted,
     )
     storage.write_json(directory / "scenario.json", scenario)
     storage.write_csv(directory / "graph.csv", scenario.edges, schemas.EdgeSpec)
@@ -122,9 +143,8 @@ def run(args, client, runtime):
         for path in source.rglob("*.py")
     })
     storage.write_json(directory / "runtime.json", RunDetails(
-        runtime=runtime, server_properties=props,
+        runtime=runtime, **local_details,
         source_hash=source_hash,
-        chat_template_hash=storage.prompt_hash(props["chat_template"]),
         graph_hash=storage.content_hash({"edges": [edge.model_dump() for edge in scenario.edges]}),
         schedule_hash=storage.content_hash({"schedule": [event.model_dump() for event in scenario.schedule]}),
         sampling=sampling,
@@ -133,8 +153,6 @@ def run(args, client, runtime):
         storage.write_jsonl(directory / f"{name}.jsonl", [])
     storage.create_immutable_json(manifest_path, manifest)
     print(f"Run: {directory}", flush=True)
-    chat = LlamaChat(client=client, model_id=runtime.model_id, context_size=runtime.context_size,
-                     options=sampling.copy())
     generate_reply = partial(generate, chat, directory, manifest, scenario.seeds.llm)
     try:
         try:
@@ -162,12 +180,16 @@ def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     execute = commands.add_parser("run")
-    execute.add_argument("scenario", type=Path)
+    hosted = commands.add_parser("openai", help="run a hosted OpenAI simulation")
+    for command in (execute, hosted):
+        command.add_argument("scenario", type=Path)
+        command.add_argument("--prompts", type=Path, default=Path("prompts/llm"))
+        command.add_argument("--runs", type=Path, default=Path("runs"))
+        command.add_argument("--repetition", type=int, default=0)
     execute.add_argument("runtime", type=Path)
-    execute.add_argument("--prompts", type=Path, default=Path("prompts/llm"))
-    execute.add_argument("--runs", type=Path, default=Path("runs"))
     execute.add_argument("--temperature", type=float, default=0.0)
-    execute.add_argument("--repetition", type=int, default=0)
+    hosted.add_argument("--model", required=True, help="OpenAI model ID supporting structured outputs")
+    hosted.add_argument("--reasoning-effort", help="reasoning effort supported by the model, e.g. low")
     rebuild = commands.add_parser("rebuild")
     rebuild.add_argument("run", type=Path)
     rebuild.add_argument("output", type=Path)
@@ -189,6 +211,14 @@ def main():
                    recover=manifest.status != "completed")
         elif args.command == "serve":
             parser.exit(serve(args))
+        elif args.command == "openai":
+            runtime = OpenAIRuntime(model_id=args.model)
+            key = os.environ.get("OPENAI_API_KEY")
+            if not key:
+                raise ValueError("OPENAI_API_KEY must be set")
+            with httpx.Client(base_url="https://api.openai.com", headers={"Authorization": f"Bearer {key}"},
+                              timeout=httpx.Timeout(180, connect=5), trust_env=False) as client:
+                run(args, client, runtime)
         else:
             runtime = storage.read_json(args.runtime, Runtime)
             if urlsplit(runtime.server_url).hostname not in ("127.0.0.1", "::1"):

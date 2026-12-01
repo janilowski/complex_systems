@@ -1,3 +1,4 @@
+from abc import abstractmethod
 from time import perf_counter, sleep
 
 import httpx
@@ -18,28 +19,20 @@ class ActionError(RuntimeError):
     pass
 
 
-class LlamaChat(BaseChatModel):
+class ChatCompletionsModel(BaseChatModel):
     client: httpx.Client = Field(exclude=True)
     model_id: str
-    context_size: int
     options: dict = Field(default_factory=dict)
     trace: dict = Field(default_factory=dict, exclude=True)
-
-    @property
-    def _llm_type(self):
-        return "llama.cpp"
 
     def bind_tools(self, tools, **kwargs):
         if tools:
             raise ValueError("The simulation does not use tools")
         return self.bind(**kwargs)
 
-    def post(self, path, payload):
-        response = self.client.post(path, json=payload)
-        if path == "/v1/chat/completions" or response.is_error:
-            self.trace["raw_response"] = response.text
-        response.raise_for_status()
-        return response.json()
+    @abstractmethod
+    def _complete(self, request):
+        """Return a Chat Completions response for one simulation attempt."""
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         messages = [{"role": "user", "content": message.content} for message in messages]
@@ -50,6 +43,42 @@ class LlamaChat(BaseChatModel):
             "response_format": kwargs["response_format"],
         }
         self.trace["request"] = request
+        data = self._complete(request)
+        choice = data["choices"][0]
+        usage = data.get("usage") or {}
+        self.trace.update(
+            response_text=choice["message"].get("content") or "",
+            finish_reason=choice.get("finish_reason"),
+            input_tokens=usage.get("prompt_tokens"),
+            output_tokens=usage.get("completion_tokens"),
+            cached_input_tokens=(usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
+            provider_request_id=self.trace.get("provider_request_id") or data.get("id"),
+            timings=data.get("timings"),
+        )
+        if self.trace["finish_reason"] != "stop":
+            raise ValueError(f"Unexpected finish reason: {self.trace['finish_reason']}")
+        if ("prompt_tokens_checked" in self.trace and
+                self.trace["input_tokens"] not in (None, self.trace["prompt_tokens_checked"])):
+            raise ActionError("prompt_token_count_mismatch")
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self.trace["response_text"]))])
+
+
+class LlamaChat(ChatCompletionsModel):
+    context_size: int
+
+    @property
+    def _llm_type(self):
+        return "llama.cpp"
+
+    def post(self, path, payload):
+        response = self.client.post(path, json=payload)
+        if path == "/v1/chat/completions" or response.is_error:
+            self.trace["raw_response"] = response.text
+        response.raise_for_status()
+        return response.json()
+
+    def _complete(self, request):
+        messages = request["messages"]
         rendered = self.post("/apply-template", {"messages": messages})["prompt"]
         tokens = self.post("/tokenize", {
             "content": rendered, "add_special": True, "parse_special": True,
@@ -58,22 +87,24 @@ class LlamaChat(BaseChatModel):
         if len(tokens) + request["max_tokens"] > self.context_size:
             raise ActionError("context_limit")
 
-        data = self.post("/v1/chat/completions", request)
-        choice = data["choices"][0]
-        self.trace.update(
-            response_text=choice["message"].get("content") or "",
-            finish_reason=choice.get("finish_reason"),
-            input_tokens=data.get("usage", {}).get("prompt_tokens"),
-            output_tokens=data.get("usage", {}).get("completion_tokens"),
-            cached_input_tokens=data.get("usage", {}).get("prompt_tokens_details", {}).get("cached_tokens"),
-            provider_request_id=data.get("id"),
-            timings=data.get("timings"),
-        )
-        if self.trace["finish_reason"] != "stop":
-            raise ValueError(f"Unexpected finish reason: {self.trace['finish_reason']}")
-        if self.trace["input_tokens"] not in (None, len(tokens)):
-            raise ActionError("prompt_token_count_mismatch")
-        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self.trace["response_text"]))])
+        return self.post("/v1/chat/completions", request)
+
+
+class OpenAIChat(ChatCompletionsModel):
+    @property
+    def _llm_type(self):
+        return "openai"
+
+    def _complete(self, request):
+        # Keep the nonempty-text check in Pydantic, outside OpenAI's schema subset.
+        request["response_format"]["json_schema"]["schema"]["properties"]["text"].pop("minLength", None)
+        response = self.client.post("/v1/chat/completions", json=request)
+        # Authentication errors can echo part of an API key in the body.
+        response.raise_for_status()
+        self.trace["raw_response"] = response.text
+        data = response.json()
+        self.trace.update(model_revision=data.get("model"), provider_request_id=response.headers.get("x-request-id"))
+        return data
 
 
 def seed_for(seed, event_id, role, attempt):
@@ -83,11 +114,14 @@ def seed_for(seed, event_id, role, attempt):
 
 def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, expected=None):
     schema = WriteReply if role == "speaker" else ReviewReply
-    agent = create_agent(chat, tools=[], response_format=ProviderStrategy(schema))
+    strategy = ProviderStrategy(schema, strict=True if isinstance(chat, OpenAIChat) else None)
+    agent = create_agent(chat, tools=[], response_format=strategy)
     correction = ""
     for retry in range(3):
-        request_seed = seed_for(seed, event_id, role, retry)
-        chat.options["seed"] = request_seed
+        request_seed = None
+        if manifest.llm_seed_supported:
+            request_seed = seed_for(seed, event_id, role, retry)
+            chat.options["seed"] = request_seed
         chat.trace.clear()
         actual_prompt = prompt + correction
         started = perf_counter()
@@ -120,12 +154,12 @@ def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, 
             error = f"{type(exc).__name__}: {exc}"
             fatal = True
 
-        trace = {"request": {}, "response_text": "", **chat.trace}
+        trace = {"request": {}, "response_text": "", "model_revision": manifest.model_revision, **chat.trace}
         append_jsonl(directory / "attempts.jsonl", LLMCall(
             **trace, call_id=f"{event_id}-{role}-{retry + 1}", run_id=manifest.run_id,
             event_id=event_id, agent_id=agent_id, call_purpose=role,
-            provider="llama.cpp", model_id=chat.model_id, model_revision=manifest.model_revision,
-            temperature=chat.options["temperature"], seed_requested=request_seed,
+            provider=manifest.provider, model_id=chat.model_id,
+            temperature=chat.options.get("temperature"), seed_requested=request_seed,
             prompt_text=actual_prompt, prompt_hash=prompt_hash(actual_prompt),
             latency_ms=(perf_counter() - started) * 1000, retry_count=retry,
             status="failed" if error is not None else "ok", error=error,

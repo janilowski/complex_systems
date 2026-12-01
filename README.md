@@ -98,7 +98,7 @@ Małe przebiegi CPU, bez LLM; wspólny protokół danych `opinionlab`.
 
 ![Pilotaż: trajektorie opinii 20 agentów](docs/pilot.png)
 
-## Lokalna symulacja agentów LLM (#5)
+## Symulacja agentów LLM (#5)
 
 Scenariusz [llm-smoke.json](scenarios/llm-smoke.json) obejmuje pięć person i dziesięć rozmów.
 W [pilotażu porównawczym](scenarios/llm-classical.json) 20 agentów rozmawia w tych samych
@@ -134,7 +134,23 @@ uv run --locked --group llm python -m opinionlab.llm rebuild runs/temp-0.8 runs/
 uv run --locked --group plot python -m opinionlab.analysis.plots runs/replay-0.8 runs/replay-0.8.png
 ```
 
-### Uruchomienie
+### Uruchomienie przez OpenAI API
+
+Zapisz `OPENAI_API_KEY` w lokalnym pliku `.env`. Oba modele korzystają z tych samych
+person, promptów, harmonogramu i formatu wyników co lokalny Qwen.
+
+```sh
+uv run --locked --group llm --env-file .env python -m opinionlab.llm openai \
+  scenarios/llm-smoke.json --model gpt-6-luna --reasoning-effort low
+```
+
+Dla Sol podaj `--model gpt-6.2-sol`. Próba obejmuje 10 rozmów i dwa wywołania
+kontrolne, czyli 22 płatne wywołania przy pierwszej poprawnej odpowiedzi.
+Każda próba trafia do `attempts.jsonl`, a sumy tokenów do `cost.json`.
+Można podać inny model obsługujący Chat Completions i Structured Outputs.
+Parametr `--reasoning-effort` jest opcjonalny.
+
+### Uruchomienie lokalne
 
 1. Zainstaluj zależności przez `uv sync --locked --group llm --group plot`.
    Pobierz [llama.cpp b12631](https://github.com/ggml-org/llama.cpp/releases/tag/b12631)

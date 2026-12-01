@@ -53,11 +53,15 @@ class Runtime(StrictModel):
     response_timeout: float = Field(gt=0)
 
 
+class OpenAIRuntime(StrictModel):
+    model_id: str = Field(min_length=1)
+
+
 class RunDetails(StrictModel):
-    runtime: Runtime
+    runtime: Runtime | OpenAIRuntime
     source_hash: str
-    server_properties: dict
-    chat_template_hash: str
+    server_properties: dict | None = Field(default=None, exclude_if=lambda value: value is None)
+    chat_template_hash: str | None = Field(default=None, exclude_if=lambda value: value is None)
     graph_hash: str
     schedule_hash: str
     sampling: dict

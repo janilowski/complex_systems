@@ -1,0 +1,112 @@
+import json
+import sys
+import tarfile
+import tempfile
+import unittest
+from importlib.util import find_spec
+from pathlib import Path
+from unittest.mock import patch
+
+if any(find_spec(name) is None for name in ("httpx", "langchain", "langchain_core", "langsmith")):
+    raise unittest.SkipTest("OpenAI provider tests require the llm dependency group")
+
+import httpx
+
+from opinionlab import schemas, storage
+from opinionlab.analysis.__main__ import analyze
+from opinionlab.llm import __main__ as cli
+from opinionlab.llm.backend import LlamaChat, generate
+
+
+class OpenAICLITests(unittest.TestCase):
+    def setUp(self):
+        self.runs = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.requests = []
+
+    def run_cli(self, handler, *args, model="gpt-6.2-sol"):
+        argv = ["opinionlab.llm", "openai", "scenarios/llm-smoke.json", "--model", model,
+                "--runs", str(self.runs), *args]
+        client = httpx.Client(base_url="https://api.openai.com", transport=httpx.MockTransport(handler))
+        with patch.object(sys, "argv", argv), patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}), \
+                patch.object(cli.httpx, "Client", return_value=client) as factory:
+            cli.main()
+        self.assertEqual(factory.call_args.kwargs["headers"]["Authorization"], "Bearer test-key")
+
+    def reply(self, request):
+        self.assertEqual(str(request.url), "https://api.openai.com/v1/chat/completions")
+        payload = json.loads(request.content)
+        self.requests.append(payload)
+        prompt = payload["messages"][0]["content"]
+        state = {"position": "support", "strength": 1}
+        for line in prompt.splitlines():
+            if line.startswith("Aktualne stanowisko: "):
+                state = json.loads(line.removeprefix("Aktualne stanowisko: "))
+        return httpx.Response(200, json={
+            "id": "chatcmpl-test", "model": "served-snapshot",
+            "choices": [{"message": {"content": json.dumps({"text": "Tak.", "opinion": state})},
+                         "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 500, "completion_tokens": 40},
+        })
+
+    def test_completed_run_uses_only_hosted_options_and_records_usage(self):
+        self.run_cli(self.reply, "--reasoning-effort", "low")
+        self.assertEqual(len(self.requests), 22)
+        for payload in self.requests:
+            self.assertEqual(payload["reasoning_effort"], "low")
+            schema = payload["response_format"]["json_schema"]
+            self.assertTrue(schema["strict"])
+            self.assertNotIn("minLength", schema["schema"]["properties"]["text"])
+            self.assertTrue({"temperature", "top_p", "seed", "timings_per_token"}.isdisjoint(payload))
+        directory, = self.runs.iterdir()
+        manifest = storage.read_json(directory / "manifest.json", schemas.RunManifest)
+        self.assertEqual(manifest.status, "completed")
+        self.assertEqual(manifest.provider, "openai")
+        self.assertFalse(manifest.llm_seed_supported)
+        attempts = storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)
+        self.assertTrue(all(call.seed_requested is None and call.temperature is None for call in attempts))
+        cost = json.loads((directory / "cost.json").read_text())
+        self.assertEqual(cost["output_tokens"], 880)
+        self.assertTrue(cost["token_counts_complete"])
+        self.assertTrue(all(call.model_revision == "served-snapshot" for call in attempts))
+        summary = analyze(directory, directory / "metrics.csv")
+        self.assertEqual(summary["run_id"], manifest.run_id)
+
+    def test_reasoning_effort_is_optional_for_other_models(self):
+        self.run_cli(self.reply, model="another-chat-model")
+        self.assertEqual(self.requests[0]["model"], "another-chat-model")
+        self.assertNotIn("reasoning_effort", self.requests[0])
+
+    def test_server_authentication_failure_stops_after_one_request(self):
+        def deny(request):
+            self.requests.append(request)
+            return httpx.Response(401, json={"error": {"message": "Incorrect API key: test-key"}})
+        with self.assertRaises(SystemExit):
+            self.run_cli(deny)
+        self.assertEqual(len(self.requests), 1)
+        directory, = self.runs.iterdir()
+        self.assertNotIn("test-key", (directory / "attempts.jsonl").read_text())
+
+
+class LlamaCompatibilityTests(unittest.TestCase):
+    def test_pilot_probe_matches_archived_request(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with tarfile.open("results/llm-pilot/temp-0.8.tar.gz") as archive:
+            attempt = json.loads(archive.extractfile("temp-0.8/attempts.jsonl").readline())
+            manifest = schemas.RunManifest.model_validate_json(archive.extractfile("temp-0.8/manifest.json").read())
+
+        def replay(request):
+            if request.url.path == "/apply-template":
+                return httpx.Response(200, json={"prompt": attempt["rendered_prompt"]})
+            if request.url.path == "/tokenize":
+                return httpx.Response(200, json={"tokens": [0] * attempt["input_tokens"]})
+            self.assertEqual(json.loads(request.content), attempt["request"])
+            return httpx.Response(200, text=attempt["raw_response"])
+
+        options = {k: v for k, v in attempt["request"].items()
+                   if k not in ("model", "messages", "seed", "response_format")}
+        with httpx.Client(base_url="http://127.0.0.1", transport=httpx.MockTransport(replay)) as client:
+            chat = LlamaChat(client=client, model_id=attempt["model_id"], context_size=16384, options=options)
+            generate(chat, directory, manifest, 0, 0, 0, "speaker", attempt["prompt_text"])
+        actual, = storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)
+        for field in ("provider", "model_revision", "seed_requested", "response_text", "prompt_tokens_checked"):
+            self.assertEqual(getattr(actual, field), attempt[field])
