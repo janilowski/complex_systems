@@ -1,3 +1,5 @@
+from itertools import count
+
 import networkx as nx
 import numpy as np
 
@@ -47,7 +49,7 @@ def prepare(config) -> tuple[schemas.Scenario, dict[str, schemas.ModelConfig]]:
     return scenario, models
 
 
-def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario):
+def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario, record_contact=None):
     if model.protocol_mode != "native_dynamics" or model.model_family not in MODELS:
         raise ValueError("This pilot implements native classical dynamics")
     params = model.parameters
@@ -59,6 +61,7 @@ def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario):
     seed = scenario.seeds.dynamics
     rng = np.random.default_rng(scenario.seeds.interaction if seed is None else seed)
     exposures, updates, changes = np.zeros((3, len(x)), dtype=int)
+    native_ids = count(1)
     yield x, np.array([exposures, updates, changes])
     for sweep in range(scenario.n_sweeps):
         if model.model_family == "deffuant":
@@ -67,7 +70,10 @@ def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario):
                 i, j = event.source, event.target
                 before = x[[i, j]].copy()
                 exposures[[i, j]] += 1
-                updates[[i, j]] += abs(x[i] - x[j]) < params["epsilon"]
+                compatible = abs(x[i] - x[j]) < params["epsilon"]
+                updates[[i, j]] += compatible
+                if record_contact is not None:
+                    record_contact(event.event_id, event.sweep, i, j, x, compatible)
                 x = deffuant(x, [(i, j)], params["epsilon"], params["mu"])
                 changes[[i, j]] += x[[i, j]] != before
         else:
@@ -77,6 +83,12 @@ def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario):
                 before = x
                 active = adjacency if model.model_family == "hk" else contacts(
                     x, params["activity"], rng, params["m"], params["beta"], params["reciprocity"], params["distance_floor"])
+                if record_contact is not None:
+                    # A[target, source] is the influence received before this update.
+                    for target, source in zip(*active.nonzero()):
+                        compatible = (abs(x[source] - x[target]) <= params["epsilon"]
+                                      if model.model_family == "hk" else None)
+                        record_contact(next(native_ids), sweep + 1, source, target, x, compatible)
                 exposures += active.sum(axis=1).astype(int)
                 updates += 1
                 x = (hk(x, active, params["epsilon"]) if model.model_family == "hk"
@@ -85,8 +97,8 @@ def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario):
         yield x, np.array([exposures, updates, changes])
 
 
-def snapshots(model, scenario, run_id):
-    for sweep, (opinions, counts) in enumerate(simulate(model, scenario)):
+def snapshots(model, scenario, run_id, record_contact=None):
+    for sweep, (opinions, counts) in enumerate(simulate(model, scenario, record_contact)):
         bins = np.searchsorted(schemas.OPINION_THRESHOLDS, opinions, side="right") - 2
         for i, (x, category) in enumerate(zip(opinions, bins)):
             yield schemas.OpinionSnapshot(

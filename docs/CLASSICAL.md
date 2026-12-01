@@ -21,17 +21,20 @@ Wspólne `Scenario`, `ModelConfig` i `OpinionSnapshot` z `opinionlab` zapisujemy
 przez `write_json` / `write_csv`; wykres czyta je przez wspólny `read_csv`.
 Konfiguracja używa wprost pól `Scenario` i `ModelConfig`; generator dopisuje
 wylosowanych agentów, krawędzie, harmonogram i aktywności.
-`scenario.json` zachowuje surowy start, krawędzie, harmonogram i oddzielne ziarna.
+`scenario.json` zachowuje surowy start i oddzielne ziarna. Krawędzie i harmonogram
+są też dostępne w `graph.csv` i `schedule.csv`.
 Każdy model ma `model.json` i `snapshots.csv` (jeden wiersz na agenta i rundę,
 łącznie 220). CSV zawiera `opinion_raw`, `opinion_bin` i `opinion_norm`.
 Zapisany katalog można odtworzyć: `uv run python -m opinionlab.models runs/example runs/replay`.
-Pamięć O(N² + NT). Ten pilotaż nie zapisuje manifestu ani pełnego dziennika zdarzeń.
+Przed odtworzeniem program sprawdza skrót scenariusza.
+`manifest.json` zapisuje identyfikatory, wersje, czas rozpoczęcia i zakończenia oraz status.
 Wejście jest zaufane, odtwarzanie wymaga tego samego kodu i zależności z `uv.lock`.
 Matplotlib jest dodatkową zależnością wyłącznie dla polecenia rysowania.
 
-Liczniki są rzeczywiste: Deffuant liczy obie strony kontaktu, HK wszystkich
-czytanych sąsiadów, Baumann krawędzie każdej macierzy dynamicznej. Aktualizacja
-może nie zmienić opinii; `opinion_changes_total` zlicza zmiany wartości surowej.
+W `events.jsonl` Deffuant zapisuje jeden wiersz na parę i zwiększa licznik ekspozycji
+obu agentów. HK zapisuje każdego czytanego sąsiada, a Baumann każdy skierowany kontakt
+w kroku całkowania. Opinie w dzienniku pochodzą sprzed aktualizacji.
+`opinion_changes_total` zlicza zmiany wartości surowej.
 
 ## Reguły
 
