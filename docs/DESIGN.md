@@ -195,6 +195,39 @@ Stabilność przyjmujemy po pięciu kolejnych rundach ze średnią bezwzględną
 
 Kryteria sprawdzamy w kolejności z tabeli. Wzorzec końcowego rozkładu i jego stabilność zapisujemy osobno. Rozróżniamy konsensus neutralny i skrajny.
 
+### Analiza zapisanego przebiegu (#4)
+
+```sh
+uv run python -m opinionlab.analysis runs/example/hk hk-metrics.csv > hk-summary.json
+```
+
+Pierwszy argument to katalog modelu klasycznego lub przebiegu LLM zawierający
+`snapshots.csv`. CSV podaje miary po każdej rundzie, łącznie z rundą 0. JSON
+podaje końcowy wzorzec i stabilność. Wartość `null` w polu `stable` oznacza
+mniej niż pięć przejść. Puste pole wartości w CSV oznacza miarę nieokreśloną.
+
+Wersja `opinion-v1` liczy średnią i wariancję populacyjną na skali znormalizowanej.
+Udziały pięciu kategorii opisują cały rozkład. Każda kategoria z udziałem co
+najmniej 10% stanowi jedną istotną grupę. `dominant_gap` mierzy odległość
+dwóch najliczniejszych istotnych kategorii. Wynik jest pusty, gdy grup jest
+mniej niż dwie lub remis uniemożliwia jednoznaczny wybór pary. `camp_gap`
+mierzy odległość średnich przeciwnych obozów. Bez jednego z obozów wynosi zero.
+
+`bimodal` wynosi 1 dla dokładnie dwóch szczytów histogramu o wysokości co
+najmniej 10%, rozdzielonych niższym słupkiem. Sąsiednie słupki o tej samej
+wysokości tworzą jedno plateau. Szczyt może wypaść na krańcu skali. To opis
+pięciu kategorii, a klasyfikację polaryzacji wyznaczają osobno kryteria z tabeli.
+Stabilny rozkład jednostajny spełnia kryterium fragmentacji i ma `bimodal=0`.
+W analizie wrażliwości próg istotnej grupy i maksymalny udział neutralnych
+zmieniamy kolejno z 10% na 5% i 15%, za każdym razem zmieniając jeden próg.
+Dla wcześniej wykonanych pilotaży to sprawdzenie retrospektywne.
+
+`neighbor_correlation` to korelacja Pearsona opinii agenta ze średnią opinią
+jego sąsiadów w tej samej rundzie. Pomijamy izolowanych agentów. Mniej niż
+dwóch agentów z sąsiadami lub stałe wartości którejkolwiek zmiennej dają
+puste pole. Dla natywnego Baumanna sąsiadami są różni nadawcy odnotowani dla
+odbiorcy w danej rundzie. Bez dziennika kontaktów korelacja pozostaje pusta.
+
 ## 8. Plan analizy
 
 Zaczynamy od prób technicznych na ER, WS i SBM oraz sprawdzenia zapisu i odtwarzania danych. Następnie wykonujemy modele klasyczne, z co najmniej 30 powtórzeniami na warunek.
