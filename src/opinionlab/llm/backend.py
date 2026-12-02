@@ -13,7 +13,7 @@ from pydantic import Field
 from opinionlab.schemas import LLMCall
 from opinionlab.storage import append_jsonl, content_hash, prompt_hash
 
-from .budget import OpenAIBudget
+from .budget import BudgetExceeded, CacheMode, OpenAIBudget
 from .schemas import Opinion, ReviewReply, WriteReply
 
 
@@ -92,6 +92,14 @@ class LlamaChat(ChatCompletionsModel):
         return self.post("/v1/chat/completions", request)
 
 
+def _has_cache_breakpoint(value):
+    if isinstance(value, dict):
+        return "prompt_cache_breakpoint" in value or any(_has_cache_breakpoint(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_cache_breakpoint(v) for v in value)
+    return False
+
+
 class OpenAIChat(ChatCompletionsModel):
     budget: OpenAIBudget | None = Field(default=None, exclude=True)
 
@@ -102,7 +110,17 @@ class OpenAIChat(ChatCompletionsModel):
     def _complete(self, request):
         # Keep the nonempty-text check in Pydantic, outside OpenAI's schema subset.
         request["response_format"]["json_schema"]["schema"]["properties"]["text"].pop("minLength", None)
-        reservation = self.budget.reserve(request["max_completion_tokens"]) if self.budget else None
+        cache_mode = CacheMode.AUTOMATIC
+        if self.budget:
+            try:
+                reservation = self.budget.reserve(request["max_completion_tokens"])
+            except BudgetExceeded:
+                # Explicit mode with no breakpoints guarantees ordinary input pricing.
+                if _has_cache_breakpoint(request) or request.get("tools"):
+                    raise ActionError("Cannot disable caching for a request with breakpoints or tools")
+                cache_mode = CacheMode.DISABLED
+                reservation = self.budget.reserve(request["max_completion_tokens"], cache_mode)
+                request["prompt_cache_options"] = {"mode": cache_mode.value}
         response = self.client.post("/v1/chat/completions", json=request)
         status = response.status_code
         if status in (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN,
@@ -122,7 +140,7 @@ class OpenAIChat(ChatCompletionsModel):
         self.trace["raw_response"] = response.text
         data = response.json()
         if self.budget:
-            self.budget.settle(reservation, data.get("usage") or {})
+            self.budget.settle(reservation, data.get("usage") or {}, cache_mode)
         self.trace.update(model_revision=data.get("model"), provider_request_id=response.headers.get("x-request-id"))
         return data
 

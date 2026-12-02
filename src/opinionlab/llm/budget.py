@@ -3,6 +3,7 @@
 import sqlite3
 from contextlib import closing
 from decimal import Decimal
+from enum import Enum
 from pathlib import Path
 
 # Integer nanodollars per token avoid rounding across requests.
@@ -16,6 +17,15 @@ NANODOLLARS = 1_000_000_000
 LONG_CONTEXT = 272_000
 MAX_OUTPUT_TOKENS = 128_000
 MAX_LEDGER_NANODOLLARS = 2**63 - 1
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+class CacheMode(Enum):
+    AUTOMATIC = "implicit"
+    DISABLED = "explicit"
 
 
 class OpenAIBudget:
@@ -38,31 +48,36 @@ class OpenAIBudget:
             if saved != self.limit:
                 raise ValueError(f"Existing {model} ledger limit is ${Decimal(saved) / NANODOLLARS}")
 
-    def reserve(self, output_limit):
+    def reserve(self, output_limit, cache_mode=CacheMode.AUTOMATIC):
         if type(output_limit) is not int or not 0 < output_limit <= MAX_OUTPUT_TOKENS:
             raise RuntimeError("Invalid maximum output token count")
-        max_input, _, _, write, output = PRICES[self.model]
+        max_input, ordinary, _, write, output = PRICES[self.model]
+        input_rate = ordinary if cache_mode == CacheMode.DISABLED else write
         # Long context doubles input prices and multiplies output prices by 1.5.
-        amount = max_input * write * 2 + output_limit * output * 3 // 2
+        amount = max_input * input_rate * 2 + output_limit * output * 3 // 2
         with closing(sqlite3.connect(self.path)) as db, db:
             # Serialize the balance check and debit across every worker using this ledger.
             db.execute("BEGIN IMMEDIATE")
             total, = db.execute("SELECT COALESCE(SUM(amount_nusd), 0) FROM requests WHERE model = ?",
                                 (self.model,)).fetchone()
             if total + amount > self.limit:
-                raise RuntimeError(f"{self.model} budget limit ${Decimal(self.limit) / NANODOLLARS}: "
+                raise BudgetExceeded(f"{self.model} budget limit ${Decimal(self.limit) / NANODOLLARS}: "
                                    f"${Decimal(total) / NANODOLLARS} accounted, "
                                    f"${Decimal(amount) / NANODOLLARS} needed for next call")
             return db.execute("INSERT INTO requests (model, state, amount_nusd) VALUES (?, 'reserved', ?)",
                               (self.model, amount)).lastrowid
 
-    def settle(self, reservation, usage):
+    def settle(self, reservation, usage, cache_mode=CacheMode.AUTOMATIC):
         if usage.get("prompt_tokens") is None or usage.get("completion_tokens") is None:
             return  # Keep the full reservation when the provider cannot confirm usage.
         inputs, outputs = usage["prompt_tokens"], usage["completion_tokens"]
         details = usage.get("prompt_tokens_details") or {}
         cached = details.get("cached_tokens") or 0
         written = details.get("cache_write_tokens")
+        if cache_mode == CacheMode.DISABLED:
+            if cached or written:
+                raise RuntimeError("Unexpected cache usage on an uncached request; retained the reservation")
+            written = 0
         if written is None:
             written = inputs - cached  # Unknown noncached input gets the maximum write price.
         max_input, ordinary, read, write, output = PRICES[self.model]

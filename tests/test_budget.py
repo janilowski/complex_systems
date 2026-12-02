@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 
-from opinionlab.llm.budget import OpenAIBudget
+from opinionlab.llm.budget import BudgetExceeded, CacheMode, OpenAIBudget
 
 
 class BudgetTests(unittest.TestCase):
@@ -30,6 +30,18 @@ class BudgetTests(unittest.TestCase):
         restarted.settle(reservations[0], {})
         with self.assertRaisesRegex(RuntimeError, "budget limit"):
             restarted.reserve(1024)
+
+    def test_uncached_reservation_survives_unknown_usage(self):
+        budget = OpenAIBudget(self.path, "gpt-6.2-sol", "3.70336")
+        with self.assertRaises(BudgetExceeded):
+            budget.reserve(1024)
+        reservation = budget.reserve(1024, CacheMode.DISABLED)
+        budget.settle(reservation, {}, CacheMode.DISABLED)
+        with self.assertRaises(BudgetExceeded):
+            budget.reserve(1024, CacheMode.DISABLED)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT state, amount_nusd FROM requests").fetchone(),
+                             ("reserved", 3_703_360_000))
 
     def test_known_usage_and_unknown_cache_writes(self):
         budget = OpenAIBudget(self.path, "gpt-6.2-sol", "10")

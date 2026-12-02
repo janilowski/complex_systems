@@ -17,7 +17,8 @@ import httpx
 from opinionlab import schemas, storage
 from opinionlab.analysis.__main__ import analyze
 from opinionlab.llm import __main__ as cli
-from opinionlab.llm.backend import LlamaChat, generate
+from opinionlab.llm.backend import ActionError, LlamaChat, OpenAIChat, generate
+from opinionlab.llm.budget import OpenAIBudget
 
 
 class OpenAICLITests(unittest.TestCase):
@@ -93,6 +94,34 @@ class OpenAICLITests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT state, amount_nusd FROM requests").fetchall(), [("rejected", 0)])
         self.assertIn("insufficient_quota", log)
         self.assertNotIn("test-key", log)
+
+    def test_low_remaining_budget_disables_caching_for_this_request(self):
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+        self.run_cli(self.reply, "--budget-usd", "4", "--budget-ledger", str(ledger))
+        directory, = self.runs.iterdir()
+        attempts = storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)
+        for actual, call in zip(self.requests, attempts, strict=True):
+            self.assertEqual(actual["prompt_cache_options"], {"mode": "explicit"})
+            self.assertEqual(call.request, actual)
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*), SUM(amount_nusd) FROM requests").fetchone(),
+                             (22, 22 * (500 * 2000 + 40 * 10_000)))
+
+    def test_explicit_breakpoint_prevents_uncached_fallback(self):
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+        budget = OpenAIBudget(ledger, "gpt-6.2-sol", "4")
+        with httpx.Client(transport=httpx.MockTransport(self.reply)) as client:
+            chat = OpenAIChat(client=client, model_id=budget.model, budget=budget)
+            request = {
+                "max_completion_tokens": 1024,
+                "messages": [{"role": "user", "content": [{"text": "test", "prompt_cache_breakpoint": {}}]}],
+                "response_format": {"json_schema": {"schema": {"properties": {"text": {}}}}},
+            }
+            with self.assertRaisesRegex(ActionError, "breakpoints"):
+                chat._complete(request)
+        self.assertEqual(self.requests, [])
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM requests").fetchone(), (0,))
 
     def test_timeout_keeps_reservation_and_blocks_retry_before_send(self):
         ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
