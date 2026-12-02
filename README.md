@@ -150,6 +150,14 @@ Każda próba trafia do `attempts.jsonl`, a sumy tokenów do `cost.json`.
 Można podać inny model obsługujący Chat Completions i Structured Outputs.
 Parametr `--reasoning-effort` jest opcjonalny.
 
+Dla Luny dodaj `--service-tier flex`, aby płacić połowę stawki Standard.
+OpenAI obsługuje te żądania w miarę dostępności zasobów. Oczekiwanie może
+być dłuższe. Przy braku zasobów API zwraca bezpłatny błąd 429, a runner
+ponawia żądanie w tej samej taryfie. Limit czasu odczytu wynosi 15 minut.
+Przy aktywnym limicie wydatków Standard i Flex dzielą budżet modelu. Runner
+rezerwuje kwotę według Standard i nalicza rabat po potwierdzeniu Flex przez API.
+GPT-6.2 Sol obsługuje z tych dwóch taryf tylko Standard. [Dokumentacja Flex](https://developers.openai.com/api/docs/guides/flex-processing)
+
 W dłuższych przebiegach LLM opcja `--stop-after-unchanged 100` kończy symulację
 na końcu rundy, jeśli przez ostatnie 100 rozmów nikt nie zmienił stanowiska ani
 jego siły. Każdy agent musi w tym czasie być słuchaczem. Jeśli nadal są zwolennicy

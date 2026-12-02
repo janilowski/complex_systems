@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from contextlib import closing
+from functools import partial
 import sys
 import tarfile
 import tempfile
@@ -29,9 +30,9 @@ class OpenAICLITests(unittest.TestCase):
     def run_cli(self, handler, *args, model="gpt-6.2-sol", scenario="scenarios/llm-smoke.json"):
         argv = ["opinionlab.llm", "openai", str(scenario), "--model", model,
                 "--runs", str(self.runs), *args]
-        client = httpx.Client(base_url="https://api.openai.com", transport=httpx.MockTransport(handler))
+        client = partial(httpx.Client, transport=httpx.MockTransport(handler))
         with patch.object(sys, "argv", argv), patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}), \
-                patch.object(cli.httpx, "Client", return_value=client) as factory:
+                patch.object(cli.httpx, "Client", side_effect=client) as factory:
             cli.main()
         self.assertEqual(factory.call_args.kwargs["headers"]["Authorization"], "Bearer test-key")
 
@@ -78,6 +79,62 @@ class OpenAICLITests(unittest.TestCase):
         self.run_cli(self.reply, model="another-chat-model")
         self.assertEqual(self.requests[0]["model"], "another-chat-model")
         self.assertNotIn("reasoning_effort", self.requests[0])
+
+    def test_flex_retries_on_flex_and_charges_confirmed_usage(self):
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+
+        def respond(request):
+            self.assertEqual(request.extensions["timeout"]["read"], 900)
+            body = self.reply(request).json()
+            self.assertEqual(self.requests[-1]["service_tier"], "flex")
+            if len(self.requests) == 1:
+                return httpx.Response(429, json={"error": {"code": "resource_unavailable"}})
+            body.update(service_tier="flex", usage={
+                "prompt_tokens": 3, "completion_tokens": 1,
+                "prompt_tokens_details": {"cached_tokens": 1, "cache_write_tokens": 1},
+            })
+            return httpx.Response(200, json=body)
+
+        with patch("opinionlab.llm.backend.sleep"):
+            for budget in ([], ["--budget-usd", "1", "--budget-ledger", str(ledger)]):
+                self.requests.clear()
+                self.run_cli(respond, "--service-tier", "flex", *budget, model="gpt-6-luna")
+                self.assertEqual(len(self.requests), 23)
+
+        # 50 ordinary + 5 cached + 62.5 cache write + 250 output, rounded up.
+        with closing(sqlite3.connect(ledger)) as db:
+            rows = db.execute("SELECT state, amount_nusd FROM requests ORDER BY id").fetchall()
+        self.assertEqual(rows, [("rejected", 0)] + [("settled", 368)] * 22)
+
+    def test_flex_stops_if_the_provider_does_not_confirm_the_tier(self):
+        for tier in (None, "unexpected", "default"):
+            with self.subTest(tier=tier):
+                ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+
+                def respond(request):
+                    body = self.reply(request).json()
+                    if tier is not None:
+                        body["service_tier"] = tier
+                    return httpx.Response(200, json=body)
+
+                self.requests.clear()
+                with self.assertRaises(SystemExit):
+                    self.run_cli(respond, "--service-tier", "flex", "--budget-usd", "1",
+                                 "--budget-ledger", str(ledger), model="gpt-6-luna")
+                self.assertEqual(len(self.requests), 1)
+                with closing(sqlite3.connect(ledger)) as db:
+                    row, = db.execute("SELECT state, amount_nusd FROM requests")
+                if tier == "default":
+                    self.assertEqual(row, ("settled", 500 * 125 + 40 * 500))
+                else:
+                    self.assertEqual(row[0], "reserved")
+                    self.assertGreater(row[1], 0)
+
+    def test_flex_rejects_unsupported_sol_before_sending(self):
+        with self.assertRaises(SystemExit) as error:
+            self.run_cli(self.reply, "--service-tier", "flex", model="gpt-6.2-sol")
+        self.assertNotEqual(error.exception.code, 0)
+        self.assertEqual(self.requests, [])
 
     def test_blind_start_ignores_survey_answers_and_rebuilds_exact_scores(self):
         scores = [None, 0, 0.56, -0.02, 0.7]

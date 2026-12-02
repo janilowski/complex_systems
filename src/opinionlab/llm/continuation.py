@@ -12,6 +12,7 @@ import tempfile
 from contextlib import closing
 from collections import Counter
 from decimal import Decimal
+from http import HTTPStatus
 from itertools import groupby
 from pathlib import Path
 from uuid import uuid4
@@ -25,7 +26,7 @@ from opinionlab.analysis.review import review_sample
 from .__main__ import git_commit, package_versions, save_cost
 from .agent import ASSIGNED_PROMPTS, BLIND_PROMPTS, load_prompts, prompt_hashes
 from .backend import ActionError, OpenAIChat, generate, probe
-from .budget import NANODOLLARS, OpenAIBudget
+from .budget import NANODOLLARS, CacheMode, OpenAIBudget
 from .schemas import Message, OpenAIRuntime, RunCost, RunDetails
 from .simulation import FailedInitialization, export, now, simulate
 
@@ -83,7 +84,7 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
     details = storage.read_json(source / "runtime.json", RunDetails)
     parameters = old.model.parameters
     expected_sampling = {"max_completion_tokens": parameters["max_output_tokens"],
-                         "store": False, "service_tier": "default"}
+                         "store": False, "service_tier": parameters.get("service_tier") or "default"}
     if parameters.get("reasoning_effort") is not None:
         expected_sampling["reasoning_effort"] = parameters["reasoning_effort"]
     if (not isinstance(details.runtime, OpenAIRuntime) or details.runtime.model_id != old.provider_model
@@ -180,10 +181,19 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
                 def recorded_response(request):
                     nonlocal revision
                     call = next(recorded)
-                    if json.loads(request.content) != call.request:
+                    payload = json.loads(request.content)
+                    # The original ledger could disable caching on an individual request.
+                    cache_options = call.request.get("prompt_cache_options")
+                    if not (stop and call is last) and cache_options == {"mode": CacheMode.DISABLED.value}:
+                        payload["prompt_cache_options"] = cache_options
+                    if payload != call.request:
                         raise ActionError("Recorded request differs from the simulated prompt or settings")
                     if stop and call is last:
                         raise ActionError("Verified original budget stop")
+                    if (payload["service_tier"] == "flex" and call.http_status == HTTPStatus.TOO_MANY_REQUESTS
+                            and call.status == "failed" and not call.raw_response and call.input_tokens is None
+                            and call.output_tokens is None and call is not last):
+                        return httpx.Response(HTTPStatus.TOO_MANY_REQUESTS)
                     data = json.loads(call.raw_response)
                     if (not data.get("model") or call.model_revision != data["model"]
                             or (revision is not None and revision != data["model"])):
@@ -192,6 +202,9 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
                     if call.response_text != (data["choices"][0]["message"].get("content") or ""):
                         raise ActionError("Original reply differs from its provider response")
                     usage = data.get("usage") or {}
+                    cache_usage = usage.get("prompt_tokens_details") or {}
+                    if cache_options and (cache_usage.get("cached_tokens") or cache_usage.get("cache_write_tokens")):
+                        raise ActionError("Uncached request reported cached tokens")
                     if (call.input_tokens, call.output_tokens) != (usage.get("prompt_tokens"),
                                                                    usage.get("completion_tokens")):
                         raise ActionError("Original usage differs from its provider response")

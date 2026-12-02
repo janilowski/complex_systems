@@ -28,6 +28,7 @@ class BudgetContinuationTests(unittest.TestCase):
         self.requests = []
         self.revision = "sol-snapshot"
         self.invalid_at = None
+        self.rate_limited_at = None
         self.client = self.enterContext(httpx.Client(base_url="https://api.openai.com",
             transport=httpx.MockTransport(self.respond)))
 
@@ -35,6 +36,8 @@ class BudgetContinuationTests(unittest.TestCase):
         payload = json.loads(request.content)
         prompt = payload["messages"][0]["content"]
         self.requests.append(prompt)
+        if len(self.requests) == self.rate_limited_at:
+            return httpx.Response(429, json={"error": {"code": "resource_unavailable"}})
         opinion = {"position": "support", "strength": 1}
         if payload["response_format"]["json_schema"]["name"] == "ScoredReply":
             opinion = {"score": None if "Anna" in prompt else 0.56}
@@ -46,31 +49,47 @@ class BudgetContinuationTests(unittest.TestCase):
             content = "{}"
         return httpx.Response(200, json={
             "id": "test", "model": self.revision,
+            "service_tier": payload["service_tier"],
             "choices": [{"message": {"content": content}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 500, "completion_tokens": 40,
                       "prompt_tokens_details": {"cache_write_tokens": 0, "cached_tokens": 0}},
         })
 
-    def start(self, name, limit, window=None, **options):
+    def start(self, name, limit, window=None, model="gpt-6.2-sol", cache_fallback_at=None, **options):
         folder = self.root / name
         args = SimpleNamespace(scenario=self.scenario, runs=folder, prompts=Path("prompts/llm"),
                                repetition=0, reasoning_effort="low", budget_usd=limit, stop_after_unchanged=window,
                                budget_ledger=folder / "budget.sqlite", **options)
         # Reproduce the original runner's full-window reservation at a mid-sweep stop.
         original = OpenAIBudget.reserve
-        def reserve(budget, tokens):
+        def reserve(budget, tokens, *args):
             try:
-                return original(budget, tokens)
+                return original(budget, tokens, *args)
             except BudgetExceeded as exc:
+                if len(self.requests) == cache_fallback_at:
+                    raise
                 raise RuntimeError(str(exc)) from exc
 
         with patch.object(OpenAIBudget, "reserve", reserve):
             if limit != "10":
                 with self.assertRaisesRegex(RuntimeError, "budget limit"):
-                    run(args, self.client, OpenAIRuntime(model_id="gpt-6.2-sol"))
+                    run(args, self.client, OpenAIRuntime(model_id=model))
             else:
-                run(args, self.client, OpenAIRuntime(model_id="gpt-6.2-sol"))
+                run(args, self.client, OpenAIRuntime(model_id=model))
         return next(folder.glob("*/manifest.json")).parent
+
+    def test_flex_continuation_preserves_tier_and_replays_uncached_request(self):
+        self.rate_limited_at = 3
+        stopped = self.start("flex", "0.23156", model="gpt-6-luna", service_tier="flex", cache_fallback_at=10)
+        original = storage.read_jsonl(stopped / "attempts.jsonl", schemas.LLMCall)
+        self.assertEqual(original[-2].request.get("prompt_cache_options"), {"mode": "explicit"})
+        result = self.root / "continued"
+        resume(stopped, result, self.scenario, self.client)
+        calls = storage.read_jsonl(result / "attempts.jsonl", schemas.LLMCall)
+        self.assertTrue(all(call.request["service_tier"] == "flex" for call in calls))
+        self.assertEqual(len(self.requests), 23)  # 22 paid responses and one capacity rejection
+        provenance = json.loads((result / "continuation.json").read_text())
+        self.assertEqual(Decimal(provenance["total_accounted_usd"]), Decimal("0.00077"))
 
     def test_preserves_prefix_and_only_pays_for_remaining_listener_and_contacts(self):
         full = self.start("full", "10")

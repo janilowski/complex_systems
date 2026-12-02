@@ -16,6 +16,8 @@ from opinionlab.storage import append_jsonl, content_hash, prompt_hash
 from .budget import BudgetExceeded, CacheMode, OpenAIBudget
 from .schemas import Opinion, ReviewReply, ScoredReply, WriteReply
 
+FLEX_READ_TIMEOUT_SECONDS = 15 * 60
+
 
 class ActionError(RuntimeError):
     pass
@@ -57,6 +59,8 @@ class ChatCompletionsModel(BaseChatModel):
             provider_request_id=self.trace.get("provider_request_id") or data.get("id"),
             timings=data.get("timings"),
         )
+        if request.get("service_tier") == "flex" and data.get("service_tier") != "flex":
+            raise ActionError("OpenAI did not confirm Flex processing")
         if self.trace["finish_reason"] != "stop":
             raise ValueError(f"Unexpected finish reason: {self.trace['finish_reason']}")
         if ("prompt_tokens_checked" in self.trace and
@@ -121,8 +125,14 @@ class OpenAIChat(ChatCompletionsModel):
                 cache_mode = CacheMode.DISABLED
                 reservation = self.budget.reserve(request["max_completion_tokens"], cache_mode)
                 request["prompt_cache_options"] = {"mode": cache_mode.value}
-        response = self.client.post("/v1/chat/completions", json=request)
+        flex = request.get("service_tier") == "flex"
+        timeout = httpx.Timeout(self.client.timeout)
+        if flex:
+            timeout.read = FLEX_READ_TIMEOUT_SECONDS
+        response = self.client.post("/v1/chat/completions", json=request, timeout=timeout)
         status = response.status_code
+        if flex and status == HTTPStatus.TOO_MANY_REQUESTS:
+            self.trace["http_status"] = status
         if status in (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN,
                       HTTPStatus.NOT_FOUND, HTTPStatus.METHOD_NOT_ALLOWED, HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
                       HTTPStatus.UNSUPPORTED_MEDIA_TYPE, HTTPStatus.UNPROCESSABLE_ENTITY, HTTPStatus.TOO_MANY_REQUESTS):
@@ -139,8 +149,10 @@ class OpenAIChat(ChatCompletionsModel):
         response.raise_for_status()
         self.trace["raw_response"] = response.text
         data = response.json()
-        if self.budget:
-            self.budget.settle(reservation, data.get("usage") or {}, cache_mode)
+        tier = data.get("service_tier") if flex else "default"
+        # Keep the reservation unless the response confirms a known billing tier.
+        if self.budget and tier in ("flex", "default"):
+            self.budget.settle(reservation, data.get("usage") or {}, cache_mode, service_tier=tier)
         self.trace.update(model_revision=data.get("model"), provider_request_id=response.headers.get("x-request-id"))
         return data
 

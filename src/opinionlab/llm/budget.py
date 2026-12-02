@@ -1,4 +1,4 @@
-"""Durable per-model spending limits for standard-tier OpenAI text requests."""
+"""Durable per-model spending limits for OpenAI text requests."""
 
 import sqlite3
 from contextlib import closing
@@ -67,7 +67,7 @@ class OpenAIBudget:
             return db.execute("INSERT INTO requests (model, state, amount_nusd) VALUES (?, 'reserved', ?)",
                               (self.model, amount)).lastrowid
 
-    def settle(self, reservation, usage, cache_mode=CacheMode.AUTOMATIC):
+    def settle(self, reservation, usage, cache_mode=CacheMode.AUTOMATIC, *, service_tier="default"):
         if usage.get("prompt_tokens") is None or usage.get("completion_tokens") is None:
             return  # Keep the full reservation when the provider cannot confirm usage.
         inputs, outputs = usage["prompt_tokens"], usage["completion_tokens"]
@@ -88,6 +88,9 @@ class OpenAIBudget:
         amount = input_cost + outputs * output
         if inputs > LONG_CONTEXT:
             amount = 2 * input_cost + outputs * output * 3 // 2
+        # Flex halves all rates. Round the total up once for sub-nanodollar cache writes.
+        if service_tier == "flex":
+            amount = (amount + 1) // 2
         self._finish(reservation, "settled", amount)
 
     def reject(self, reservation):

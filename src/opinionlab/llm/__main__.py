@@ -104,10 +104,15 @@ def run(args, client, runtime):
             parameters["reasoning_effort"] = sampling["reasoning_effort"] = args.reasoning_effort
         if (args.budget_usd is None) != (args.budget_ledger is None):
             raise ValueError("Supply both --budget-usd and --budget-ledger")
+        service_tier = getattr(args, "service_tier", None)
+        if service_tier == "flex" and runtime.model_id in ("gpt-6.2-sol", "gpt-6.2-astra"):
+            raise ValueError(f"{runtime.model_id} does not support Flex processing")
+        if service_tier is not None:
+            parameters["service_tier"] = sampling["service_tier"] = service_tier
         budget = None
         if args.budget_ledger is not None:
             budget = OpenAIBudget(args.budget_ledger, runtime.model_id, args.budget_usd)
-            sampling["service_tier"] = "default"
+            sampling.setdefault("service_tier", "default")
         chat = OpenAIChat(client=client, model_id=runtime.model_id, options=sampling, budget=budget)
         provider, revision, variant = "openai", None, "openai_cumulative"
     else:
@@ -208,6 +213,8 @@ def main():
     execute.add_argument("runtime", type=Path)
     execute.add_argument("--temperature", type=float, default=0.0)
     hosted.add_argument("--model", required=True, help="OpenAI model ID supporting structured outputs")
+    hosted.add_argument("--service-tier", choices=("default", "flex"),
+                        help="request standard or discounted Flex processing on supported models")
     hosted.add_argument("--reasoning-effort", help="reasoning effort supported by the model, e.g. low")
     hosted.add_argument("--budget-usd", help="total USD limit for this model across runs using the ledger")
     hosted.add_argument("--budget-ledger", type=Path, help="SQLite ledger shared across runs and retries")
