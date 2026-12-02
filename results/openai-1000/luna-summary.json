@@ -1,0 +1,27 @@
+{
+  "run_id": "09e385366c9b44c086ffb0eba8634fac",
+  "scenario_id": "0f854afeaf9a3bca626474d7109af86defb931a0444c615fd5b519b561e369ee",
+  "metric_version": "opinion-v1",
+  "regime": "polarization",
+  "group_count": 4,
+  "stable": true,
+  "consensus_bin": null,
+  "sensitivity": {
+    "group_share_05": {
+      "regime": "polarization",
+      "group_count": 5
+    },
+    "group_share_15": {
+      "regime": "polarization",
+      "group_count": 4
+    },
+    "neutral_cap_05": {
+      "regime": "polarization",
+      "group_count": 4
+    },
+    "neutral_cap_15": {
+      "regime": "polarization",
+      "group_count": 4
+    }
+  }
+}
