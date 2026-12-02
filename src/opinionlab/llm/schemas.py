@@ -74,6 +74,7 @@ class OpenAIRuntime(StrictModel):
 
 
 class RunDetails(StrictModel):
+    workers: int = Field(default=1, ge=1, exclude_if=lambda value: value == 1)
     runtime: Runtime | OpenAIRuntime
     source_hash: str
     server_properties: dict | None = Field(default=None, exclude_if=lambda value: value is None)

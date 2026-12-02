@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from importlib.util import find_spec
 from pathlib import Path
+from threading import Barrier
 from unittest.mock import patch
 
 if any(find_spec(name) is None for name in ("httpx", "langchain", "langchain_core", "langsmith")):
@@ -73,6 +74,65 @@ class OpenAICLITests(unittest.TestCase):
         self.assertTrue(all(call.model_revision == "served-snapshot" for call in attempts))
         summary = analyze(directory, directory / "metrics.csv")
         self.assertEqual(summary["run_id"], manifest.run_id)
+
+    def test_output_limit_is_recorded_and_sent(self):
+        self.run_cli(self.reply, "--max-output-tokens", "102400")
+        directory, = self.runs.iterdir()
+        manifest = storage.read_json(directory / "manifest.json", schemas.RunManifest)
+        self.assertEqual(manifest.model.parameters["max_output_tokens"], 102400)
+        self.assertTrue(all(request["max_completion_tokens"] == 102400 for request in self.requests))
+
+    def test_parallel_run_preserves_prompts_history_and_stopping_point(self):
+        options = ("--stop-after-unchanged", "8")
+        self.run_cli(self.reply, *options)
+        serial, = self.runs.iterdir()
+
+        def attempts(directory):
+            return {call.call_id: call for call in storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)}
+
+        baseline = attempts(serial)
+        simultaneous = {baseline[f"{event}-speaker-1"].prompt_text for event in (1, 2)}
+        barrier = Barrier(2, timeout=5)
+
+        def respond(request):
+            if json.loads(request.content)["messages"][0]["content"] in simultaneous:
+                barrier.wait()
+            return self.reply(request)
+
+        self.run_cli(respond, *options, "--workers", "4")
+        parallel, = set(self.runs.iterdir()) - {serial}
+        self.assertEqual(json.loads((parallel / "runtime.json").read_text())["workers"], 4)
+        actual = attempts(parallel)
+        self.assertEqual(actual.keys(), baseline.keys())
+        for key, call in actual.items():
+            self.assertEqual((call.request, call.prompt_text), (baseline[key].request, baseline[key].prompt_text))
+        for name in ("messages.jsonl", "events.jsonl", "snapshots.csv", "updates.jsonl", "trajectory.csv"):
+            self.assertEqual((parallel / name).read_text().replace(parallel.name, serial.name),
+                             (serial / name).read_text())
+        self.assertEqual(json.loads((parallel / "manifest.json").read_text())["stopped_after_sweep"], 4)
+
+    def test_parallel_failure_accounts_for_uncommitted_conversation(self):
+        self.run_cli(self.reply)
+        serial, = self.runs.iterdir()
+        baseline = storage.read_jsonl(serial / "attempts.jsonl", schemas.LLMCall)
+        first = next(call.prompt_text for call in baseline if call.call_id == "1-speaker-1")
+
+        def respond(request):
+            if json.loads(request.content)["messages"][0]["content"] == first:
+                return httpx.Response(401)
+            return self.reply(request)
+
+        with self.assertRaises(SystemExit):
+            self.run_cli(respond, "--workers", "2")
+        parallel, = set(self.runs.iterdir()) - {serial}
+        self.assertEqual((parallel / "events.jsonl").read_text(), "")
+        self.assertEqual((parallel / "messages.jsonl").read_text(), "")
+        self.assertEqual(json.loads((parallel / "failed_event.json").read_text())["event_id"], 1)
+        calls = storage.read_jsonl(parallel / "attempts.jsonl", schemas.LLMCall)
+        self.assertEqual({call.call_id for call in calls if call.event_id > 0},
+                         {"1-speaker-1", "2-speaker-1", "2-listener-1"})
+        cost = json.loads((parallel / "cost.json").read_text())
+        self.assertEqual((cost["attempt_count"], cost["output_tokens"]), (5, 160))
 
     def test_reasoning_effort_is_optional_for_other_models(self):
         self.run_cli(self.reply, model="another-chat-model")

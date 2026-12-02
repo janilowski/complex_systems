@@ -1,4 +1,6 @@
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import datetime, timezone
 from itertools import groupby
 
@@ -17,7 +19,34 @@ class FailedInitialization(schemas.StrictModel):
     error_code: str
 
 
-def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | None:
+def _independent_batches(schedule, workers):
+    for _, sweep in groupby(schedule, key=lambda event: event.sweep):
+        batch, participants = [], set()
+        for event in sweep:
+            agents = (event.source, event.target)
+            if len(batch) == workers or participants.intersection(agents):
+                yield batch
+                batch, participants = [], set()
+            batch.append(event)
+            participants.update(agents)
+        yield batch
+
+
+def _scheduled_replies(schedule, exchange, workers):
+    if workers == 1:
+        for event in schedule:
+            yield event, exchange(event)
+        return
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for batch in _independent_batches(schedule, workers):
+            pending = [pool.submit(copy_context().run, exchange, event) for event in batch]
+            # Settle every started request before the caller can stop or export costs.
+            replies = [future.result() for future in pending]
+            yield from zip(batch, replies, strict=True)
+
+
+def simulate(scenario, prompts, directory, manifest, generate_reply, *, workers=1) -> int | None:
     history = {agent.agent_id: [] for agent in scenario.agents}
     personas = {agent.agent_id: agent.persona_text for agent in scenario.agents}
     initial = {}
@@ -49,7 +78,15 @@ def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | No
         expected = current[agent_id] if role == "speaker" else None
         return generate_reply(event.event_id, agent_id, role, prompt, expected)
 
-    for event in scenario.schedule:
+    def exchange(event):
+        statement = None
+        try:
+            statement = ask(event, event.source, "speaker")
+            return statement, ask(event, event.target, "listener", statement.text), None
+        except Exception as exc:
+            return statement, None, exc
+
+    for event, (statement, reaction, error) in _scheduled_replies(scenario.schedule, exchange, workers):
         source, target = event.source, event.target
         result = dict(
             run_id=manifest.run_id, scenario_id=scenario.scenario_id,
@@ -57,15 +94,11 @@ def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | No
             source_pre_raw=current[source].raw, source_pre_norm=current[source].normalized,
             target_pre_raw=current[target].raw, target_pre_norm=current[target].normalized,
         )
-        statement = None
-        try:
-            statement = ask(event, source, "speaker")
-            reaction = ask(event, target, "listener", statement.text)
-        except Exception as exc:
+        if error is not None:
             storage.create_immutable_json(directory / "failed_event.json", schemas.InteractionResult(
-                **result, exposure_delivered=statement is not None, status="failed", error_code=str(exc),
+                **result, exposure_delivered=statement is not None, status="failed", error_code=str(error),
             ))
-            raise ExchangeFailed(f"Event {event.event_id}: {exc}") from exc
+            raise ExchangeFailed(f"Event {event.event_id}: {error}") from error
 
         messages = []
         for actor, kind, reply in ((source, "utterance", statement), (target, "reaction", reaction)):
