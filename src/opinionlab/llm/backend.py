@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from http import HTTPStatus
 from time import perf_counter, sleep
 
 import httpx
@@ -12,7 +13,8 @@ from pydantic import Field
 from opinionlab.schemas import LLMCall
 from opinionlab.storage import append_jsonl, content_hash, prompt_hash
 
-from .schemas import Opinion, ReviewReply, WriteReply
+from .budget import BudgetExceeded, CacheMode, OpenAIBudget
+from .schemas import Opinion, ReviewReply, ScoredReply, WriteReply
 
 
 class ActionError(RuntimeError):
@@ -90,7 +92,17 @@ class LlamaChat(ChatCompletionsModel):
         return self.post("/v1/chat/completions", request)
 
 
+def _has_cache_breakpoint(value):
+    if isinstance(value, dict):
+        return "prompt_cache_breakpoint" in value or any(_has_cache_breakpoint(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_cache_breakpoint(v) for v in value)
+    return False
+
+
 class OpenAIChat(ChatCompletionsModel):
+    budget: OpenAIBudget | None = Field(default=None, exclude=True)
+
     @property
     def _llm_type(self):
         return "openai"
@@ -98,11 +110,37 @@ class OpenAIChat(ChatCompletionsModel):
     def _complete(self, request):
         # Keep the nonempty-text check in Pydantic, outside OpenAI's schema subset.
         request["response_format"]["json_schema"]["schema"]["properties"]["text"].pop("minLength", None)
+        cache_mode = CacheMode.AUTOMATIC
+        if self.budget:
+            try:
+                reservation = self.budget.reserve(request["max_completion_tokens"])
+            except BudgetExceeded:
+                # Explicit mode with no breakpoints guarantees ordinary input pricing.
+                if _has_cache_breakpoint(request) or request.get("tools"):
+                    raise ActionError("Cannot disable caching for a request with breakpoints or tools")
+                cache_mode = CacheMode.DISABLED
+                reservation = self.budget.reserve(request["max_completion_tokens"], cache_mode)
+                request["prompt_cache_options"] = {"mode": cache_mode.value}
         response = self.client.post("/v1/chat/completions", json=request)
-        # Authentication errors can echo part of an API key in the body.
+        status = response.status_code
+        if status in (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN,
+                      HTTPStatus.NOT_FOUND, HTTPStatus.METHOD_NOT_ALLOWED, HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                      HTTPStatus.UNSUPPORTED_MEDIA_TYPE, HTTPStatus.UNPROCESSABLE_ENTITY, HTTPStatus.TOO_MANY_REQUESTS):
+            if self.budget:
+                self.budget.reject(reservation)
+            # Error messages can echo credentials. Only include recognized public error codes.
+            try:
+                code = response.json()["error"]["code"]
+            except (ValueError, KeyError, TypeError):
+                code = None
+            if code in ("insufficient_quota", "invalid_api_key", "billing_hard_limit_reached",
+                        "organization_deactivated", "model_not_found", "insufficient_permissions"):
+                raise ActionError(f"OpenAI HTTP {status}: {code}")
         response.raise_for_status()
         self.trace["raw_response"] = response.text
         data = response.json()
+        if self.budget:
+            self.budget.settle(reservation, data.get("usage") or {}, cache_mode)
         self.trace.update(model_revision=data.get("model"), provider_request_id=response.headers.get("x-request-id"))
         return data
 
@@ -114,6 +152,8 @@ def seed_for(seed, event_id, role, attempt):
 
 def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, expected=None):
     schema = WriteReply if role == "speaker" else ReviewReply
+    if event_id != 0 and manifest.model.parameters.get("blind_start"):
+        schema = ScoredReply
     strategy = ProviderStrategy(schema, strict=True if isinstance(chat, OpenAIChat) else None)
     agent = create_agent(chat, tools=[], response_format=strategy)
     correction = ""
@@ -148,6 +188,8 @@ def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, 
             error = str(exc)
             correction = ("\nPowtórz odpowiedź w wymaganym formacie. "
                           "Użyj krótkiego tekstu i zgodnej pary position oraz strength.")
+            if schema is ScoredReply:
+                correction = "\nPodaj krótki tekst oraz score od -1 do 1 z dokładnością do 0,01 albo null."
             if error == "write_state_mismatch":
                 correction = f"\nW polu opinion podaj dokładnie: {expected.model_dump_json()}."
         except Exception as exc:

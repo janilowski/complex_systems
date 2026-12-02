@@ -5,7 +5,9 @@ from opinionlab import storage
 
 def review_sample(directory, messages, scenario):
     rng = Random(scenario.seeds.llm)
-    initial = {agent.agent_id: agent.initial_bin for agent in scenario.agents}
+    initial = {m.agent_id: m.stance_self_reported for m in messages if m.message_type == "initial"}
+    if not initial:
+        initial = {agent.agent_id: agent.initial_bin for agent in scenario.agents}
     groups = {}
     for message in messages:
         groups.setdefault((message.message_type, initial[message.agent_id]), []).append(message)

@@ -10,7 +10,7 @@ from opinionlab import storage
 from opinionlab.llm.agent import load_prompts
 from opinionlab.llm.schemas import Message, ReviewReply, TrajectoryRow, WriteReply
 from opinionlab.llm.simulation import ExchangeFailed, export, simulate
-from opinionlab.schemas import InteractionResult, Opinion, Scenario
+from opinionlab.schemas import ExposureSpec, InteractionResult, Opinion, Scenario
 
 
 class ReplyTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class ReplyTests(unittest.TestCase):
 class SimulationTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.manifest = SimpleNamespace(run_id="test")
+        self.manifest = SimpleNamespace(run_id="test", model=SimpleNamespace(parameters={}))
         self.prompts = load_prompts(Path("prompts/llm"))
         self.scenario = storage.read_json("scenarios/llm-smoke.json", Scenario)
 
@@ -104,3 +104,31 @@ class SimulationTests(unittest.TestCase):
         failure = storage.read_json(self.directory / "failed_event.json", InteractionResult)
         self.assertEqual((failure.event_id, failure.status, failure.error_code),
                          (2, "failed", "listener failed"))
+
+    def test_stopping_window_requires_unchanged_opinions_and_recent_contacts(self):
+        balanced = [(4, 0), (0, 1), (3, 2), (4, 3), (0, 4)]
+        cases = [
+            ("both directions", balanced, None, 2),
+            ("strength changes at exchange seven", balanced, 7, 3),
+            ("missing listener", [*balanced[:3], (4, 2), balanced[4]], None, None),
+            ("one direction only", [*balanced[:4], (3, 4)], None, None),
+        ]
+        self.manifest.model.parameters["stop_after_unchanged"] = 6
+        for name, contacts, change_at, expected_sweep in cases:
+            with self.subTest(name):
+                output = self.directory / name
+                output.mkdir()
+                schedule = [ExposureSpec(event_id=i + 1, sweep=i // 5 + 1, event_in_sweep=i % 5,
+                                         source=source, target=target)
+                            for i, (source, target) in enumerate(contacts * 4)]
+                scenario = self.scenario.model_copy(update={"schedule": schedule, "n_sweeps": 4,
+                                                            "exposures_per_sweep": 5})
+                opinions = {a.agent_id: a.initial_opinion for a in scenario.agents}
+
+                def respond(event_id, agent_id, role, prompt, expected):
+                    if role == "listener" and event_id == change_at:
+                        opinions[agent_id] = Opinion(position="oppose", strength=2)
+                    return WriteReply(text="Test", opinion=opinions[agent_id])
+
+                result = simulate(scenario, self.prompts, output, self.manifest, respond)
+                self.assertEqual(result, expected_sweep)

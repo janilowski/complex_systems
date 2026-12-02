@@ -2,7 +2,9 @@ import argparse
 import os
 import platform
 import subprocess
+import sqlite3
 from datetime import datetime
+from decimal import InvalidOperation
 from functools import partial
 from hashlib import file_digest
 from importlib.metadata import PackageNotFoundError, version
@@ -16,8 +18,9 @@ from langsmith import tracing_context
 from opinionlab import schemas, storage
 from opinionlab.analysis.review import review_sample
 
-from .agent import load_prompts, prompt_hashes
+from .agent import ASSIGNED_PROMPTS, BLIND_PROMPTS, load_prompts, prompt_hashes
 from .backend import LlamaChat, OpenAIChat, generate, probe
+from .budget import OpenAIBudget
 from .schemas import OpenAIRuntime, RunCost, RunDetails, Runtime
 from .server import serve
 from .simulation import export, now, simulate
@@ -86,10 +89,12 @@ def run(args, client, runtime):
     scenario = storage.read_json(args.scenario, schemas.Scenario)
     if scenario.scenario_id != storage.scenario_hash(scenario):
         raise ValueError("Scenario ID does not match the scenario hash")
-    if any(not (agent.persona_text or "").strip() or agent.initial_opinion is None
-           for agent in scenario.agents):
-        raise ValueError("Every LLM agent needs persona_text and initial_opinion")
-    prompts = load_prompts(args.prompts)
+    if any(not (agent.persona_text or "").strip() for agent in scenario.agents):
+        raise ValueError("Every LLM agent needs persona_text")
+    blind_start = getattr(args, "blind_start", False)
+    if not blind_start and any(agent.initial_opinion is None for agent in scenario.agents):
+        raise ValueError("Provide initial_opinion for each agent or select --blind-start")
+    prompts = load_prompts(args.prompts, BLIND_PROMPTS if blind_start else ASSIGNED_PROMPTS)
     hosted = isinstance(runtime, OpenAIRuntime)
     local_details = {}
     if hosted:
@@ -97,7 +102,13 @@ def run(args, client, runtime):
         sampling = {"max_completion_tokens": parameters["max_output_tokens"], "store": False}
         if args.reasoning_effort is not None:
             parameters["reasoning_effort"] = sampling["reasoning_effort"] = args.reasoning_effort
-        chat = OpenAIChat(client=client, model_id=runtime.model_id, options=sampling)
+        if (args.budget_usd is None) != (args.budget_ledger is None):
+            raise ValueError("Supply both --budget-usd and --budget-ledger")
+        budget = None
+        if args.budget_ledger is not None:
+            budget = OpenAIBudget(args.budget_ledger, runtime.model_id, args.budget_usd)
+            sampling["service_tier"] = "default"
+        chat = OpenAIChat(client=client, model_id=runtime.model_id, options=sampling, budget=budget)
         provider, revision, variant = "openai", None, "openai_cumulative"
     else:
         props = verify_server(client, runtime)
@@ -113,6 +124,8 @@ def run(args, client, runtime):
         model_family="llm", model_variant=variant, protocol_mode="matched_exposure",
         implementation_version="1", parameters={
             **parameters,
+            "blind_start": blind_start,
+            "stop_after_unchanged": args.stop_after_unchanged,
             "memory_type": "cumulative", "memory_policy": "all_committed_exchanges",
             "max_events": max(1, len(scenario.schedule)), "include_own_messages": True,
             "persona_condition": "distinct",
@@ -158,11 +171,13 @@ def run(args, client, runtime):
         try:
             with tracing_context(enabled=False):
                 probe(generate_reply)
-                simulate(scenario, prompts, directory, manifest, generate_reply)
+                stopped_after_sweep = simulate(scenario, prompts, directory, manifest, generate_reply)
         finally:
             messages = export(directory, directory, scenario, manifest)
             review_sample(directory, messages, scenario)
-        completed = manifest.model_copy(update={"status": "completed", "finished_at": now()})
+        completed = manifest.model_copy(update={
+            "status": "completed", "finished_at": now(), "stopped_after_sweep": stopped_after_sweep,
+        })
         save_cost(directory, completed)
         storage.update_manifest(manifest_path, completed, scenario)
     except (Exception, KeyboardInterrupt) as exc:
@@ -186,10 +201,16 @@ def main():
         command.add_argument("--prompts", type=Path, default=Path("prompts/llm"))
         command.add_argument("--runs", type=Path, default=Path("runs"))
         command.add_argument("--repetition", type=int, default=0)
+        command.add_argument("--blind-start", action="store_true",
+                             help="elicit each agent's own score (hundredths or undecided) before any contact")
+        command.add_argument("--stop-after-unchanged", type=int, metavar="N",
+                             help="stop after N unchanged exchanges covering all listeners and both opposing directions")
     execute.add_argument("runtime", type=Path)
     execute.add_argument("--temperature", type=float, default=0.0)
     hosted.add_argument("--model", required=True, help="OpenAI model ID supporting structured outputs")
     hosted.add_argument("--reasoning-effort", help="reasoning effort supported by the model, e.g. low")
+    hosted.add_argument("--budget-usd", help="total USD limit for this model across runs using the ledger")
+    hosted.add_argument("--budget-ledger", type=Path, help="SQLite ledger shared across runs and retries")
     rebuild = commands.add_parser("rebuild")
     rebuild.add_argument("run", type=Path)
     rebuild.add_argument("output", type=Path)
@@ -228,7 +249,7 @@ def main():
                 run(args, client, runtime)
     except subprocess.CalledProcessError as exc:
         parser.exit(exc.returncode, exc.stdout)
-    except (RuntimeError, ValueError, OSError, httpx.HTTPError) as exc:
+    except (RuntimeError, ValueError, OSError, InvalidOperation, sqlite3.Error, httpx.HTTPError) as exc:
         parser.exit(1, f"{exc}\n")
 
 

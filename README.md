@@ -141,7 +141,7 @@ person, promptów, harmonogramu i formatu wyników co lokalny Qwen.
 
 ```sh
 uv run --locked --group llm --env-file .env python -m opinionlab.llm openai \
-  scenarios/llm-smoke.json --model gpt-6-luna --reasoning-effort low
+  scenarios/llm-smoke.json --model gpt-6-luna --reasoning-effort medium
 ```
 
 Dla Sol podaj `--model gpt-6.2-sol`. Próba obejmuje 10 rozmów i dwa wywołania
@@ -149,6 +149,31 @@ kontrolne, czyli 22 płatne wywołania przy pierwszej poprawnej odpowiedzi.
 Każda próba trafia do `attempts.jsonl`, a sumy tokenów do `cost.json`.
 Można podać inny model obsługujący Chat Completions i Structured Outputs.
 Parametr `--reasoning-effort` jest opcjonalny.
+
+W dłuższych przebiegach LLM opcja `--stop-after-unchanged 100` kończy symulację
+na końcu rundy, jeśli przez ostatnie 100 rozmów nikt nie zmienił stanowiska ani
+jego siły. Każdy agent musi w tym czasie być słuchaczem. Jeśli nadal są zwolennicy
+i przeciwnicy, muszą też odbyć się rozmowy między nimi w obu kierunkach.
+Manifest zapisuje numer ostatniej rundy w `stopped_after_sweep`, gdy przebieg kończy się wcześniej.
+
+### Ślepy start
+
+Dodaj `--blind-start` do `openai` lub `run`. Przed pierwszą rozmową każdy agent
+osobno dostaje profil i pytanie. To jedno dodatkowe wywołanie na agenta przy
+pierwszej poprawnej odpowiedzi. Wynik trafia do rundy 0 i do `messages.jsonl`
+jako `initial`. W tym trybie można pominąć `initial_opinion`, `initial_bin`
+i `initial_norm`. Oryginalną odpowiedź respondenta, również „trudno powiedzieć”,
+można zapisać osobno w polu `survey_answer`. Model jej nie widzi. Pominięcie
+tego pola oznacza brak danych o odpowiedzi. Sam profil też powinien być wolny
+od podpowiedzi.
+
+Agent podaje `opinion.score` od −1 do +1 z krokiem 0,01. `0.56` oznacza
+poparcie dla tezy, `0` świadomą neutralność, a `null` brak zdania.
+Dokładny wynik jest w `snapshots.csv` (`opinion_norm`) i `trajectory.csv` (`score`).
+Puste pole oznacza brak zdania. Analiza podaje osobno udział niezdecydowanych,
+a średnią i wariancję liczy wśród osób z określoną opinią. Ten wariant analizy
+pomija klasyfikację końcową opartą na pięciu kategoriach. Reguła zatrzymania
+uwzględnia zmianę nawet o 0,01 oraz przejścia między brakiem zdania a liczbą.
 
 ### Uruchomienie lokalne
 

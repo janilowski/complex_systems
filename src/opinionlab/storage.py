@@ -11,6 +11,7 @@ from .schemas import (
     RunManifest,
     Scenario,
     StrictModel,
+    is_stable_window,
     validate_snapshots,
 )
 
@@ -103,9 +104,11 @@ def update_manifest(
     previous = read_json(path, RunManifest)
     if previous.status != "running":
         raise ValueError("only a running manifest can be updated")
-    excluded = {"status", "finished_at"}
+    excluded = {"status", "finished_at", "stopped_after_sweep"}
     if previous.model_dump(exclude=excluded) != manifest.model_dump(exclude=excluded):
-        raise ValueError("only status and finished_at can change")
+        raise ValueError("only completion metadata can change")
+    if manifest.stopped_after_sweep is not None and manifest.status != "completed":
+        raise ValueError("only a completed run can record an early stop")
     if manifest.status != "running" and manifest.finished_at is None:
         raise ValueError("finished run requires finished_at")
     if manifest.status == "completed":
@@ -128,13 +131,18 @@ def update_manifest(
             previous_id = event.event_id
         # Native models generate their own contacts; matched runs replay the schedule.
         if manifest.model.protocol_mode == "matched_exposure":
-            if len(events) != len(scenario.schedule):
+            if len(events) != manifest.observed_sweeps(scenario) * scenario.exposures_per_sweep:
                 raise ValueError("completion requires all scheduled events")
             for event, exposure in zip(events, scenario.schedule):
                 if (event.event_id, event.sweep, event.source, event.target) != (
                     exposure.event_id, exposure.sweep, exposure.source, exposure.target
                 ):
                     raise ValueError("event does not match the scheduled exposure")
+        if manifest.stopped_after_sweep is not None:
+            window = manifest.model.parameters["stop_after_unchanged"]
+            opinions = {row.agent_id: row.opinion_norm for row in snapshots if row.sweep == manifest.stopped_after_sweep}
+            if not is_stable_window(events[-window:], opinions):
+                raise ValueError("early stop requires an unchanged window with the required contacts")
     write_json_atomic(path, manifest)
 
 

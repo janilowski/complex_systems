@@ -1,4 +1,6 @@
 import json
+import sqlite3
+from contextlib import closing
 import sys
 import tarfile
 import tempfile
@@ -15,7 +17,8 @@ import httpx
 from opinionlab import schemas, storage
 from opinionlab.analysis.__main__ import analyze
 from opinionlab.llm import __main__ as cli
-from opinionlab.llm.backend import LlamaChat, generate
+from opinionlab.llm.backend import ActionError, LlamaChat, OpenAIChat, generate
+from opinionlab.llm.budget import OpenAIBudget
 
 
 class OpenAICLITests(unittest.TestCase):
@@ -23,8 +26,8 @@ class OpenAICLITests(unittest.TestCase):
         self.runs = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.requests = []
 
-    def run_cli(self, handler, *args, model="gpt-6.2-sol"):
-        argv = ["opinionlab.llm", "openai", "scenarios/llm-smoke.json", "--model", model,
+    def run_cli(self, handler, *args, model="gpt-6.2-sol", scenario="scenarios/llm-smoke.json"):
+        argv = ["opinionlab.llm", "openai", str(scenario), "--model", model,
                 "--runs", str(self.runs), *args]
         client = httpx.Client(base_url="https://api.openai.com", transport=httpx.MockTransport(handler))
         with patch.object(sys, "argv", argv), patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}), \
@@ -75,6 +78,142 @@ class OpenAICLITests(unittest.TestCase):
         self.run_cli(self.reply, model="another-chat-model")
         self.assertEqual(self.requests[0]["model"], "another-chat-model")
         self.assertNotIn("reasoning_effort", self.requests[0])
+
+    def test_blind_start_ignores_survey_answers_and_rebuilds_exact_scores(self):
+        scores = [None, 0, 0.56, -0.02, 0.7]
+        def respond(request):
+            response = self.reply(request)
+            index = len(self.requests) - 1
+            if index < 2:
+                return response  # Protocol probes
+            reply = response.json()
+            message = reply["choices"][0]["message"]
+            state = json.loads(message["content"])["opinion"]
+            score = scores[index - 2] if index < 7 else state["score"]
+            if index == 8:  # First listener slightly revises their score.
+                score = -0.03
+            if index == 10:  # Second listener moves from undecided to neutral.
+                score = 0
+            message["content"] = json.dumps({"text": "Moja odpowiedź.", "opinion": {"score": score}})
+            return httpx.Response(200, json=reply)
+
+        self.run_cli(respond, "--blind-start")
+        directory, = self.runs.iterdir()
+        original_requests = self.requests.copy()
+        attempts = storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)
+        self.assertEqual([(a.agent_id, a.call_purpose) for a in attempts[2:7]],
+                         [(agent, "initial") for agent in range(5)])
+        self.assertEqual(len({a.call_id for a in attempts}), len(attempts))
+        rows = storage.read_csv(directory / "snapshots.csv", schemas.OpinionSnapshot)
+        self.assertEqual([r.opinion_norm for r in rows if r.sweep == 0], scores)
+        self.assertEqual([r.opinion_bin for r in rows[:2]], [None, 0])
+        self.assertEqual((rows[5].opinion_norm, rows[5].opinion_changes_total), (0, 1))
+        self.assertEqual(rows[8].opinion_norm, -0.03)
+        with patch.object(sys, "argv", ["opinionlab.llm", "rebuild", str(directory), str(directory / "rebuilt")]):
+            cli.main()
+        for name in ("snapshots.csv", "trajectory.csv", "updates.jsonl"):
+            self.assertEqual((directory / name).read_bytes(), (directory / "rebuilt" / name).read_bytes())
+
+        # Removing the human answers must leave every request to the model identical.
+        scenario = storage.read_json(directory / "scenario.json", schemas.Scenario)
+        for agent in scenario.agents:
+            agent.initial_opinion = agent.initial_bin = agent.initial_norm = agent.initial_raw = None
+            agent.survey_answer = "Trudno powiedzieć."
+        scenario.scenario_id = storage.scenario_hash(scenario)
+        path = self.runs / "profiles.json"
+        storage.write_json(path, scenario)
+        self.requests.clear()
+        self.run_cli(respond, "--blind-start", scenario=path)
+        self.assertEqual(self.requests, original_requests)
+
+    def test_quiet_run_finishes_at_sweep_boundary_and_rebuilds(self):
+        self.run_cli(self.reply, "--stop-after-unchanged", "8", "--reasoning-effort", "medium")
+        directory, = self.runs.iterdir()
+        manifest = storage.read_json(directory / "manifest.json", schemas.RunManifest)
+        self.assertEqual((manifest.status, manifest.stopped_after_sweep), ("completed", 4))
+        self.assertEqual(manifest.model.parameters["stop_after_unchanged"], 8)
+        self.assertEqual(len(self.requests), 2 + 2 * 8)
+        self.assertTrue(all("stop_after_unchanged" not in request for request in self.requests))
+        summary = analyze(directory, directory / "metrics.csv")
+        self.assertEqual(summary["stopped_after_sweep"], 4)
+        with patch.object(sys, "argv", ["opinionlab.llm", "rebuild", str(directory), str(directory / "rebuilt")]):
+            cli.main()
+        for name in ("snapshots.csv", "trajectory.csv", "updates.jsonl"):
+            self.assertEqual((directory / name).read_bytes(), (directory / "rebuilt" / name).read_bytes())
+
+        scenario = storage.read_json(directory / "scenario.json", schemas.Scenario)
+        path = directory / "manifest.json"
+        storage.write_json_atomic(path, manifest.model_copy(update={"status": "running", "finished_at": None,
+                                                                   "stopped_after_sweep": None}))
+        events = (directory / "events.jsonl").read_text().splitlines(keepends=True)
+        (directory / "events.jsonl").write_text("".join(events[:-1]))
+        with self.assertRaisesRegex(ValueError, "scheduled events"):
+            storage.update_manifest(path, manifest, scenario)
+        # A complete prefix can still contain a changed opinion.
+        last = json.loads(events[-1])
+        last["target_pre_norm"] = 0.5
+        (directory / "events.jsonl").write_text("".join(events[:-1]) + json.dumps(last) + "\n")
+        with self.assertRaisesRegex(ValueError, "unchanged"):
+            storage.update_manifest(path, manifest, scenario)
+
+    def test_exhausted_quota_fails_without_retrying_or_logging_secrets(self):
+        def deny(request):
+            self.requests.append(request)
+            return httpx.Response(429, json={"error": {"code": "insufficient_quota", "message": "test-key"}})
+
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+        with patch("opinionlab.llm.backend.sleep"), self.assertRaises(SystemExit):
+            self.run_cli(deny, "--budget-usd", "5", "--budget-ledger", str(ledger))
+        self.assertEqual(len(self.requests), 1)
+        directory, = self.runs.iterdir()
+        log = (directory / "attempts.jsonl").read_text()
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT state, amount_nusd FROM requests").fetchall(), [("rejected", 0)])
+        self.assertIn("insufficient_quota", log)
+        self.assertNotIn("test-key", log)
+
+    def test_low_remaining_budget_disables_caching_for_this_request(self):
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+        self.run_cli(self.reply, "--budget-usd", "4", "--budget-ledger", str(ledger))
+        directory, = self.runs.iterdir()
+        attempts = storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)
+        for actual, call in zip(self.requests, attempts, strict=True):
+            self.assertEqual(actual["prompt_cache_options"], {"mode": "explicit"})
+            self.assertEqual(call.request, actual)
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*), SUM(amount_nusd) FROM requests").fetchone(),
+                             (22, 22 * (500 * 2000 + 40 * 10_000)))
+
+    def test_explicit_breakpoint_prevents_uncached_fallback(self):
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+        budget = OpenAIBudget(ledger, "gpt-6.2-sol", "4")
+        with httpx.Client(transport=httpx.MockTransport(self.reply)) as client:
+            chat = OpenAIChat(client=client, model_id=budget.model, budget=budget)
+            request = {
+                "max_completion_tokens": 1024,
+                "messages": [{"role": "user", "content": [{"text": "test", "prompt_cache_breakpoint": {}}]}],
+                "response_format": {"json_schema": {"schema": {"properties": {"text": {}}}}},
+            }
+            with self.assertRaisesRegex(ActionError, "breakpoints"):
+                chat._complete(request)
+        self.assertEqual(self.requests, [])
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM requests").fetchone(), (0,))
+
+    def test_timeout_keeps_reservation_and_blocks_retry_before_send(self):
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+
+        def timeout(request):
+            self.requests.append(json.loads(request.content))
+            raise httpx.ReadTimeout("timeout", request=request)
+
+        with patch("opinionlab.llm.backend.sleep"), self.assertRaises(SystemExit):
+            self.run_cli(timeout, "--budget-usd", "5", "--budget-ledger", str(ledger))
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(self.requests[0]["service_tier"], "default")
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT state, amount_nusd FROM requests").fetchall(),
+                             [("reserved", 4_625_360_000)])
 
     def test_server_authentication_failure_stops_after_one_request(self):
         def deny(request):

@@ -1,0 +1,7 @@
+Wciel się w uczestnika badania. Odpowiedz w języku pytania, we własnym imieniu. Nie wyszukuj informacji.
+Profil: {persona}
+Pytanie ({language}): {statement}
+Biegun dodatni: {positive_pole}
+Biegun ujemny: {negative_pole}
+
+Podaj krótką odpowiedź w polu text. W opinion.score podaj swoje stanowisko od -1 (pełny sprzeciw) do 1 (pełne poparcie) z dokładnością do setnych. 0 oznacza świadomie neutralne stanowisko. Jeśli nie masz zdania lub nie potrafisz się określić, podaj null.

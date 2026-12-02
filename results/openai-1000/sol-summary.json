@@ -1,0 +1,27 @@
+{
+  "run_id": "61949eb4209849c6af5fe7599d5e8207",
+  "scenario_id": "0f854afeaf9a3bca626474d7109af86defb931a0444c615fd5b519b561e369ee",
+  "metric_version": "opinion-v1",
+  "regime": "fragmentation",
+  "group_count": 5,
+  "stable": true,
+  "consensus_bin": null,
+  "sensitivity": {
+    "group_share_05": {
+      "regime": "fragmentation",
+      "group_count": 5
+    },
+    "group_share_15": {
+      "regime": "fragmentation",
+      "group_count": 4
+    },
+    "neutral_cap_05": {
+      "regime": "fragmentation",
+      "group_count": 5
+    },
+    "neutral_cap_15": {
+      "regime": "fragmentation",
+      "group_count": 5
+    }
+  }
+}

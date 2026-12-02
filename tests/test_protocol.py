@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from opinionlab.schemas import (
     AgentSpec,
     ExposureSpec,
@@ -10,6 +12,8 @@ from opinionlab.schemas import (
     OpinionSnapshot,
     RunManifest,
     Scenario,
+    ScoredOpinion,
+    is_stable_window,
 )
 from opinionlab.storage import (
     content_hash,
@@ -71,6 +75,22 @@ class ProtocolTests(unittest.TestCase):
     def test_agent_accepts_assigned_opinion_without_llm_alignment(self):
         agent = AgentSpec(agent_id=0, persona_id="neutral", initial_bin=1, initial_norm=0.5)
         self.assertEqual(agent.initial_norm, 0.5)
+
+    def test_scored_opinions_use_hundredths_and_shared_bin_boundaries(self):
+        for score, category in ((None, None), (-1, -2), (-0.75, -1), (-0.25, 0),
+                                (0, 0), (0.25, 1), (0.56, 1), (0.75, 2), (1, 2)):
+            self.assertEqual(ScoredOpinion(score=score).category, category)
+        for invalid in ("0.56", True, 0.561, -1.01, float("nan")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
+                ScoredOpinion(score=invalid)
+
+    def test_stability_distinguishes_undecided_zero_and_exact_scores(self):
+        contacts = [InteractionResult(run_id="r", scenario_id="s", sweep=1, event_id=i + 1,
+                    source=i, target=1 - i, source_pre_norm=x, target_pre_norm=y,
+                    exposure_delivered=True, status="ok") for i, (x, y) in enumerate([(0.55, None), (None, 0.55)])]
+        self.assertTrue(is_stable_window(contacts, {0: 0.55, 1: None}))
+        self.assertFalse(is_stable_window(contacts, {0: 0.56, 1: None}))
+        self.assertFalse(is_stable_window(contacts, {0: 0.55, 1: 0}))
 
     def test_initial_raw_survives_json_roundtrip(self):
         agent = AgentSpec(agent_id=0, persona_id="neutral", initial_bin=1,
