@@ -100,6 +100,9 @@ def run(args, client, runtime):
     prompts = load_prompts(args.prompts, BLIND_PROMPTS if blind_start else ASSIGNED_PROMPTS)
     hosted = isinstance(runtime, OpenAIRuntime)
     local_details = {}
+    workers = getattr(args, "workers", 1)
+    if workers < 1:
+        raise ValueError("--workers must be positive")
     if hosted:
         output_limit = getattr(args, "max_output_tokens", DEFAULT_OPENAI_OUTPUT_TOKENS)
         parameters = {"temperature": None, "max_output_tokens": output_limit}
@@ -160,7 +163,7 @@ def run(args, client, runtime):
         for path in source.rglob("*.py")
     })
     storage.write_json(directory / "runtime.json", RunDetails(
-        runtime=runtime, **local_details,
+        runtime=runtime, workers=workers, **local_details,
         source_hash=source_hash,
         graph_hash=storage.content_hash({"edges": [edge.model_dump() for edge in scenario.edges]}),
         schedule_hash=storage.content_hash({"schedule": [event.model_dump() for event in scenario.schedule]}),
@@ -175,7 +178,7 @@ def run(args, client, runtime):
         try:
             with tracing_context(enabled=False):
                 probe(generate_reply)
-                stopped_after_sweep = simulate(scenario, prompts, directory, manifest, generate_reply)
+                stopped_after_sweep = simulate(scenario, prompts, directory, manifest, generate_reply, workers=workers)
         finally:
             messages = export(directory, directory, scenario, manifest)
             review_sample(directory, messages, scenario)
@@ -211,6 +214,7 @@ def main():
                              help="stop after N unchanged exchanges covering all listeners and both opposing directions")
     execute.add_argument("runtime", type=Path)
     execute.add_argument("--temperature", type=float, default=0.0)
+    hosted.add_argument("--workers", type=int, default=1, help="maximum simultaneous independent conversations")
     hosted.add_argument("--max-output-tokens", type=int, default=DEFAULT_OPENAI_OUTPUT_TOKENS,
                         help="cap per response, including reasoning")
     hosted.add_argument("--model", required=True, help="OpenAI model ID supporting structured outputs")

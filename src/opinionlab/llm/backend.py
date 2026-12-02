@@ -1,5 +1,6 @@
 from abc import abstractmethod
 from http import HTTPStatus
+from threading import Lock
 from time import perf_counter, sleep
 
 import httpx
@@ -15,6 +16,9 @@ from opinionlab.storage import append_jsonl, content_hash, prompt_hash
 
 from .budget import BudgetExceeded, CacheMode, OpenAIBudget
 from .schemas import Opinion, ReviewReply, ScoredReply, WriteReply
+
+
+_attempt_log_lock = Lock()
 
 
 class ActionError(RuntimeError):
@@ -151,6 +155,8 @@ def seed_for(seed, event_id, role, attempt):
 
 
 def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, expected=None):
+    # Share the HTTP connection pool and budget, but isolate each call's mutable trace.
+    chat = chat.model_copy(update={"trace": {}, "options": chat.options.copy()})
     schema = WriteReply if role == "speaker" else ReviewReply
     if event_id != 0 and manifest.model.parameters.get("blind_start"):
         schema = ScoredReply
@@ -197,7 +203,7 @@ def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, 
             fatal = True
 
         trace = {"request": {}, "response_text": "", "model_revision": manifest.model_revision, **chat.trace}
-        append_jsonl(directory / "attempts.jsonl", LLMCall(
+        call = LLMCall(
             **trace, call_id=f"{event_id}-{role}-{retry + 1}", run_id=manifest.run_id,
             event_id=event_id, agent_id=agent_id, call_purpose=role,
             provider=manifest.provider, model_id=chat.model_id,
@@ -205,7 +211,9 @@ def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, 
             prompt_text=actual_prompt, prompt_hash=prompt_hash(actual_prompt),
             latency_ms=(perf_counter() - started) * 1000, retry_count=retry,
             status="failed" if error is not None else "ok", error=error,
-        ))
+        )
+        with _attempt_log_lock:
+            append_jsonl(directory / "attempts.jsonl", call)
         if error is None:
             return reply
         if fatal:

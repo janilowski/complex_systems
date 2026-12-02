@@ -151,6 +151,15 @@ Można podać inny model obsługujący Chat Completions i Structured Outputs.
 Parametr `--reasoning-effort` jest opcjonalny.
 `--max-output-tokens` (domyślnie 1024) obejmuje rozumowanie i tekst jednej odpowiedzi.
 
+`--workers 4` pozwala prowadzić do czterech kolejnych rozmów jednocześnie, jeśli
+żaden uczestnik się nie powtarza. Domyślna wartość to 1. Rozmowy zachowują kolejność
+zapisu i historię każdego agenta. Następna runda zaczyna się po sprawdzeniu warunku
+zatrzymania. Każde równoczesne wywołanie wymaga osobnej rezerwy w budżecie.
+Po błędzie dziennik prób i koszt obejmują też rozpoczęte rozmowy z tej samej grupy,
+a dziennik zdarzeń kończy się przed pierwszą nieudaną rozmową w harmonogramie.
+Przeplatane próby można analizować po identyfikatorze rozmowy. Automatyczne
+wznowienie po wyczerpaniu budżetu wymaga szeregowej kolejności prób.
+
 W dłuższych przebiegach LLM opcja `--stop-after-unchanged 100` kończy symulację
 na końcu rundy, jeśli przez ostatnie 100 rozmów nikt nie zmienił stanowiska ani
 jego siły. Każdy agent musi w tym czasie być słuchaczem. Jeśli nadal są zwolennicy
