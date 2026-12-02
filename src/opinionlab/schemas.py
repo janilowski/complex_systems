@@ -153,9 +153,10 @@ class BaumannParameters(StrictModel):
 
 
 class LLMParameters(StrictModel):
-    temperature: float = Field(ge=0)
+    temperature: float | None = Field(ge=0)
     top_p: float | None = Field(default=None, gt=0, le=1)
     max_output_tokens: int | None = Field(default=None, gt=0)
+    reasoning_effort: str | None = Field(default=None, exclude_if=lambda value: value is None)
     frequency_penalty: float | None = None
     memory_type: Literal["cumulative", "reflective"]
     memory_policy: str
@@ -391,7 +392,7 @@ class LLMCall(StrictModel):
     model_id: str
     model_revision: str | None = None
 
-    temperature: float = Field(ge=0)
+    temperature: float | None = Field(ge=0)
     seed_requested: int | None = None
 
     prompt_text: str
