@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from http import HTTPStatus
 from time import perf_counter, sleep
 
 import httpx
@@ -12,6 +13,7 @@ from pydantic import Field
 from opinionlab.schemas import LLMCall
 from opinionlab.storage import append_jsonl, content_hash, prompt_hash
 
+from .budget import OpenAIBudget
 from .schemas import Opinion, ReviewReply, WriteReply
 
 
@@ -91,6 +93,8 @@ class LlamaChat(ChatCompletionsModel):
 
 
 class OpenAIChat(ChatCompletionsModel):
+    budget: OpenAIBudget | None = Field(default=None, exclude=True)
+
     @property
     def _llm_type(self):
         return "openai"
@@ -98,11 +102,27 @@ class OpenAIChat(ChatCompletionsModel):
     def _complete(self, request):
         # Keep the nonempty-text check in Pydantic, outside OpenAI's schema subset.
         request["response_format"]["json_schema"]["schema"]["properties"]["text"].pop("minLength", None)
+        reservation = self.budget.reserve(request["max_completion_tokens"]) if self.budget else None
         response = self.client.post("/v1/chat/completions", json=request)
-        # Authentication errors can echo part of an API key in the body.
+        status = response.status_code
+        if status in (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN,
+                      HTTPStatus.NOT_FOUND, HTTPStatus.METHOD_NOT_ALLOWED, HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                      HTTPStatus.UNSUPPORTED_MEDIA_TYPE, HTTPStatus.UNPROCESSABLE_ENTITY, HTTPStatus.TOO_MANY_REQUESTS):
+            if self.budget:
+                self.budget.reject(reservation)
+            # Error messages can echo credentials. Only include recognized public error codes.
+            try:
+                code = response.json()["error"]["code"]
+            except (ValueError, KeyError, TypeError):
+                code = None
+            if code in ("insufficient_quota", "invalid_api_key", "billing_hard_limit_reached",
+                        "organization_deactivated", "model_not_found", "insufficient_permissions"):
+                raise ActionError(f"OpenAI HTTP {status}: {code}")
         response.raise_for_status()
         self.trace["raw_response"] = response.text
         data = response.json()
+        if self.budget:
+            self.budget.settle(reservation, data.get("usage") or {})
         self.trace.update(model_revision=data.get("model"), provider_request_id=response.headers.get("x-request-id"))
         return data
 

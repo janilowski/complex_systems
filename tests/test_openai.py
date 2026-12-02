@@ -1,4 +1,6 @@
 import json
+import sqlite3
+from contextlib import closing
 import sys
 import tarfile
 import tempfile
@@ -75,6 +77,37 @@ class OpenAICLITests(unittest.TestCase):
         self.run_cli(self.reply, model="another-chat-model")
         self.assertEqual(self.requests[0]["model"], "another-chat-model")
         self.assertNotIn("reasoning_effort", self.requests[0])
+
+    def test_exhausted_quota_fails_without_retrying_or_logging_secrets(self):
+        def deny(request):
+            self.requests.append(request)
+            return httpx.Response(429, json={"error": {"code": "insufficient_quota", "message": "test-key"}})
+
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+        with patch("opinionlab.llm.backend.sleep"), self.assertRaises(SystemExit):
+            self.run_cli(deny, "--budget-usd", "5", "--budget-ledger", str(ledger))
+        self.assertEqual(len(self.requests), 1)
+        directory, = self.runs.iterdir()
+        log = (directory / "attempts.jsonl").read_text()
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT state, amount_nusd FROM requests").fetchall(), [("rejected", 0)])
+        self.assertIn("insufficient_quota", log)
+        self.assertNotIn("test-key", log)
+
+    def test_timeout_keeps_reservation_and_blocks_retry_before_send(self):
+        ledger = Path(self.enterContext(tempfile.TemporaryDirectory())) / "budget.sqlite"
+
+        def timeout(request):
+            self.requests.append(json.loads(request.content))
+            raise httpx.ReadTimeout("timeout", request=request)
+
+        with patch("opinionlab.llm.backend.sleep"), self.assertRaises(SystemExit):
+            self.run_cli(timeout, "--budget-usd", "5", "--budget-ledger", str(ledger))
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(self.requests[0]["service_tier"], "default")
+        with closing(sqlite3.connect(ledger)) as db:
+            self.assertEqual(db.execute("SELECT state, amount_nusd FROM requests").fetchall(),
+                             [("reserved", 4_625_360_000)])
 
     def test_server_authentication_failure_stops_after_one_request(self):
         def deny(request):

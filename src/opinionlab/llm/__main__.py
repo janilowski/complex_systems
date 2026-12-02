@@ -2,7 +2,9 @@ import argparse
 import os
 import platform
 import subprocess
+import sqlite3
 from datetime import datetime
+from decimal import InvalidOperation
 from functools import partial
 from hashlib import file_digest
 from importlib.metadata import PackageNotFoundError, version
@@ -18,6 +20,7 @@ from opinionlab.analysis.review import review_sample
 
 from .agent import load_prompts, prompt_hashes
 from .backend import LlamaChat, OpenAIChat, generate, probe
+from .budget import OpenAIBudget
 from .schemas import OpenAIRuntime, RunCost, RunDetails, Runtime
 from .server import serve
 from .simulation import export, now, simulate
@@ -97,7 +100,13 @@ def run(args, client, runtime):
         sampling = {"max_completion_tokens": parameters["max_output_tokens"], "store": False}
         if args.reasoning_effort is not None:
             parameters["reasoning_effort"] = sampling["reasoning_effort"] = args.reasoning_effort
-        chat = OpenAIChat(client=client, model_id=runtime.model_id, options=sampling)
+        if (args.budget_usd is None) != (args.budget_ledger is None):
+            raise ValueError("Supply both --budget-usd and --budget-ledger")
+        budget = None
+        if args.budget_ledger is not None:
+            budget = OpenAIBudget(args.budget_ledger, runtime.model_id, args.budget_usd)
+            sampling["service_tier"] = "default"
+        chat = OpenAIChat(client=client, model_id=runtime.model_id, options=sampling, budget=budget)
         provider, revision, variant = "openai", None, "openai_cumulative"
     else:
         props = verify_server(client, runtime)
@@ -190,6 +199,8 @@ def main():
     execute.add_argument("--temperature", type=float, default=0.0)
     hosted.add_argument("--model", required=True, help="OpenAI model ID supporting structured outputs")
     hosted.add_argument("--reasoning-effort", help="reasoning effort supported by the model, e.g. low")
+    hosted.add_argument("--budget-usd", help="total USD limit for this model across runs using the ledger")
+    hosted.add_argument("--budget-ledger", type=Path, help="SQLite ledger shared across runs and retries")
     rebuild = commands.add_parser("rebuild")
     rebuild.add_argument("run", type=Path)
     rebuild.add_argument("output", type=Path)
@@ -228,7 +239,7 @@ def main():
                 run(args, client, runtime)
     except subprocess.CalledProcessError as exc:
         parser.exit(exc.returncode, exc.stdout)
-    except (RuntimeError, ValueError, OSError, httpx.HTTPError) as exc:
+    except (RuntimeError, ValueError, OSError, InvalidOperation, sqlite3.Error, httpx.HTTPError) as exc:
         parser.exit(1, f"{exc}\n")
 
 
