@@ -74,6 +74,13 @@ class OpenAICLITests(unittest.TestCase):
         summary = analyze(directory, directory / "metrics.csv")
         self.assertEqual(summary["run_id"], manifest.run_id)
 
+    def test_output_limit_is_recorded_and_sent(self):
+        self.run_cli(self.reply, "--max-output-tokens", "102400")
+        directory, = self.runs.iterdir()
+        manifest = storage.read_json(directory / "manifest.json", schemas.RunManifest)
+        self.assertEqual(manifest.model.parameters["max_output_tokens"], 102400)
+        self.assertTrue(all(request["max_completion_tokens"] == 102400 for request in self.requests))
+
     def test_reasoning_effort_is_optional_for_other_models(self):
         self.run_cli(self.reply, model="another-chat-model")
         self.assertEqual(self.requests[0]["model"], "another-chat-model")

@@ -149,6 +149,7 @@ kontrolne, czyli 22 płatne wywołania przy pierwszej poprawnej odpowiedzi.
 Każda próba trafia do `attempts.jsonl`, a sumy tokenów do `cost.json`.
 Można podać inny model obsługujący Chat Completions i Structured Outputs.
 Parametr `--reasoning-effort` jest opcjonalny.
+`--max-output-tokens` (domyślnie 1024) obejmuje rozumowanie i tekst jednej odpowiedzi.
 
 W dłuższych przebiegach LLM opcja `--stop-after-unchanged 100` kończy symulację
 na końcu rundy, jeśli przez ostatnie 100 rozmów nikt nie zmienił stanowiska ani
