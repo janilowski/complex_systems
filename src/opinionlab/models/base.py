@@ -53,6 +53,8 @@ def simulate(model: schemas.ModelConfig, scenario: schemas.Scenario, record_cont
     if model.protocol_mode != "native_dynamics" or model.model_family not in MODELS:
         raise ValueError("This pilot implements native classical dynamics")
     params = model.parameters
+    if any(a.initial_raw is None and a.initial_norm is None for a in scenario.agents):
+        raise ValueError("Classical dynamics require a numeric initial opinion for every agent")
     x = np.array([a.initial_raw if a.initial_raw is not None else a.initial_norm
                   for a in sorted(scenario.agents, key=lambda agent: agent.agent_id)])
     graph = nx.empty_graph(len(x))

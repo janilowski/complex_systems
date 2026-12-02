@@ -4,19 +4,42 @@ from itertools import groupby
 
 from opinionlab import schemas, storage
 
-from .agent import render
-from .schemas import Message, TrajectoryRow
+from .agent import render, survey_question
+from .schemas import Message, ScoredTrajectoryRow, TrajectoryRow
 
 
 class ExchangeFailed(RuntimeError):
     pass
 
 
+class FailedInitialization(schemas.StrictModel):
+    agent_id: schemas.NodeId
+    error_code: str
+
+
 def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | None:
-    initial = {agent.agent_id: agent.initial_opinion for agent in scenario.agents}
-    current = initial.copy()
     history = {agent.agent_id: [] for agent in scenario.agents}
     personas = {agent.agent_id: agent.persona_text for agent in scenario.agents}
+    initial = {}
+    for agent in scenario.agents:
+        agent_id = agent.agent_id
+        if not manifest.model.parameters.get("blind_start"):
+            initial[agent_id] = agent.initial_opinion
+            continue
+        prompt = survey_question(prompts, scenario.topic, agent.persona_text)
+        try:
+            answer = generate_reply(-(agent_id + 1), agent_id, "initial", prompt)
+        except Exception as exc:
+            storage.create_immutable_json(directory / "failed_initial.json",
+                                          FailedInitialization(agent_id=agent_id, error_code=str(exc)))
+            raise ExchangeFailed(f"Initial answer for agent {agent_id}: {exc}") from exc
+        storage.append_jsonl(directory / "messages.jsonl", Message(
+            message_id=f"initial-{agent_id}", run_id=manifest.run_id, event_id=0, agent_id=agent_id,
+            message_type="initial", text=answer.text, opinion=answer.opinion,
+            stance_self_reported=answer.opinion.category,
+        ))
+        initial[agent_id] = answer.opinion
+    current = initial.copy()
     window = manifest.model.parameters.get("stop_after_unchanged")
     recent = deque(maxlen=min(window or 0, len(scenario.schedule)))
 
@@ -31,8 +54,8 @@ def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | No
         result = dict(
             run_id=manifest.run_id, scenario_id=scenario.scenario_id,
             event_id=event.event_id, sweep=event.sweep, source=source, target=target,
-            source_pre_raw=current[source].category, source_pre_norm=current[source].category / 2,
-            target_pre_raw=current[target].category, target_pre_norm=current[target].category / 2,
+            source_pre_raw=current[source].raw, source_pre_norm=current[source].normalized,
+            target_pre_raw=current[target].raw, target_pre_norm=current[target].normalized,
         )
         statement = None
         try:
@@ -67,7 +90,7 @@ def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | No
         recent.append(committed)
         if (len(recent) == window and event.event_in_sweep + 1 == scenario.exposures_per_sweep
                 and event.sweep < scenario.n_sweeps):
-            opinions = {agent_id: opinion.category / 2 for agent_id, opinion in current.items()}
+            opinions = {agent_id: opinion.normalized for agent_id, opinion in current.items()}
             if schemas.is_stable_window(recent, opinions):
                 return event.sweep
     return None
@@ -75,25 +98,39 @@ def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | No
 
 def replay(scenario, manifest, events, messages):
     snapshots, trajectory, updates = [], [], []
+    blind = manifest.model.parameters.get("blind_start")
+    if blind:
+        answers = [m for m in messages if m.message_type == "initial"]
+        if ([m.agent_id for m in answers] != [a.agent_id for a in scenario.agents[:len(answers)]]
+                or any(m.run_id != manifest.run_id or m.event_id != 0
+                       or not isinstance(m.opinion, schemas.ScoredOpinion) for m in answers)):
+            raise ValueError("Invalid blind-start answer journal")
+        if len(answers) < scenario.n_agents:
+            if events or manifest.status == "completed":
+                raise ValueError("Missing blind-start answers")
+            return snapshots, trajectory, updates
+        current = {m.agent_id: m.opinion for m in answers}
+    else:
+        current = {agent.agent_id: agent.initial_opinion for agent in scenario.agents}
     messages = {message.message_id: message for message in messages}
-    current = {agent.agent_id: agent.initial_opinion for agent in scenario.agents}
+    row_model = ScoredTrajectoryRow if blind else TrajectoryRow
     counts = dict.fromkeys(current, 0)
     changes = counts.copy()
     last = dict.fromkeys(current)
 
     def record(sweep, event_id=0, updated=None, *, snapshot=False):
         for agent_id, opinion in sorted(current.items()):
-            method = "initial_assignment" if last[agent_id] is None else "llm_self_report"
+            method = "llm_self_report" if blind or last[agent_id] is not None else "initial_assignment"
             if snapshot:
                 snapshots.append(schemas.OpinionSnapshot(
                     run_id=manifest.run_id, scenario_id=scenario.scenario_id, sweep=sweep,
-                    agent_id=agent_id, opinion_bin=opinion.category, opinion_raw=opinion.category,
-                    opinion_norm=opinion.category / 2, observation_method=method,
+                    agent_id=agent_id, opinion_bin=opinion.category, opinion_raw=opinion.raw,
+                    opinion_norm=opinion.normalized, observation_method=method,
                     last_update_event_id=last[agent_id], exposures_received_total=counts[agent_id],
                     updates_applied_total=counts[agent_id], opinion_changes_total=changes[agent_id],
                 ))
             else:
-                trajectory.append(TrajectoryRow(
+                trajectory.append(row_model(
                     run_id=manifest.run_id, scenario_id=scenario.scenario_id, event_id=event_id,
                     sweep=sweep, agent_id=agent_id, **opinion.model_dump(),
                     observation_method=method, updated=agent_id == updated,
@@ -108,12 +145,12 @@ def replay(scenario, manifest, events, messages):
         for index, event in enumerate(batch):
             target = event.target
             opinion = messages[event.response_id].opinion
-            previous = current[target].category
+            previous = current[target]
             updates.append(schemas.AgentUpdate(
                 update_id=f"{event.event_id}-review", run_id=manifest.run_id,
                 scenario_id=scenario.scenario_id, sweep=sweep, update_index=index,
-                agent_id=target, trigger_event_ids=[event.event_id], pre_raw=previous,
-                pre_norm=previous / 2, post_raw=opinion.category, post_norm=opinion.category / 2,
+                agent_id=target, trigger_event_ids=[event.event_id], pre_raw=previous.raw,
+                pre_norm=previous.normalized, post_raw=opinion.raw, post_norm=opinion.normalized,
                 update_rule="llm_self_report",
             ))
             counts[target] += 1
@@ -133,10 +170,11 @@ def export(directory, output, scenario, manifest, *, recover=False):
     messages = read(directory / "messages.jsonl", Message)
     snapshots, trajectory, updates = replay(scenario, manifest, events, messages)
     storage.write_csv(output / "snapshots.csv", snapshots, schemas.OpinionSnapshot)
-    storage.write_csv(output / "trajectory.csv", trajectory, TrajectoryRow)
+    row_model = ScoredTrajectoryRow if manifest.model.parameters.get("blind_start") else TrajectoryRow
+    storage.write_csv(output / "trajectory.csv", trajectory, row_model)
     storage.write_jsonl(output / "updates.jsonl", updates)
     committed = {ref for event in events for ref in (event.message_id, event.response_id)}
-    return [message for message in messages if message.message_id in committed]
+    return [message for message in messages if message.message_type == "initial" or message.message_id in committed]
 
 
 def now():

@@ -1,14 +1,23 @@
+from bisect import bisect_right
 from collections.abc import Collection
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 OpinionBin = Literal[-2, -1, 0, 1, 2]
-OpinionNorm = Literal[-1.0, -0.5, 0.0, 0.5, 1.0]
 NodeId = Annotated[int, Field(ge=0)]
 ModelFamily = Literal["deffuant", "hk", "baumann", "llm"]
 ProtocolMode = Literal["matched_exposure", "native_dynamics"]
 OPINION_THRESHOLDS = (-0.75, -0.25, 0.25, 0.75)
+
+
+def _hundredths(value: float) -> float:
+    if round(value, 2) != value:
+        raise ValueError("opinion score must have at most two decimal places")
+    return value
+
+
+OpinionNorm = Annotated[float, Field(strict=True, ge=-1, le=1), AfterValidator(_hundredths)]
 
 
 class StrictModel(BaseModel):
@@ -51,19 +60,45 @@ class Opinion(StrictModel):
     def category(self) -> int:
         return -self.strength if self.position == "oppose" else self.strength
 
+    @property
+    def normalized(self) -> float:
+        return self.category / 2
+
+    @property
+    def raw(self) -> int:
+        return self.category
+
+
+class ScoredOpinion(StrictModel):
+    score: OpinionNorm | None
+
+    @property
+    def category(self) -> int | None:
+        return bisect_right(OPINION_THRESHOLDS, self.score) - 2 if self.score is not None else None
+
+    @property
+    def normalized(self) -> float | None:
+        return self.score
+
+    @property
+    def raw(self) -> float | None:
+        return self.score
+
+
 class AgentSpec(StrictModel):
     agent_id: NodeId
     persona_id: str
     persona_text: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    survey_answer: str | None = Field(default=None, min_length=1, exclude_if=lambda value: value is None)
     initial_opinion: Opinion | None = Field(default=None, exclude_if=lambda value: value is None)
-    initial_bin: OpinionBin
-    initial_norm: float = Field(ge=-1, le=1)
+    initial_bin: OpinionBin | None = Field(default=None, exclude_if=lambda value: value is None)
+    initial_norm: float | None = Field(default=None, ge=-1, le=1, exclude_if=lambda value: value is None)
     initial_raw: float | None = None
     block_id: int | None = None
 
     @model_validator(mode="after")
     def check_opinions(self) -> Self:
-        if self.initial_norm != self.initial_bin / 2:
+        if self.initial_norm != (self.initial_bin / 2 if self.initial_bin is not None else None):
             raise ValueError("initial_norm must equal initial_bin / 2")
         if self.initial_opinion is not None and self.initial_opinion.category != self.initial_bin:
             raise ValueError("initial_opinion must match initial_bin")
@@ -165,6 +200,7 @@ class LLMParameters(StrictModel):
     include_own_messages: bool
     persona_condition: str
     stop_after_unchanged: int | None = Field(default=None, gt=0, strict=True, exclude_if=lambda value: value is None)
+    blind_start: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
 
 
 class ModelConfig(StrictModel):
@@ -233,8 +269,8 @@ class InteractionResult(StrictModel):
     source: NodeId
     target: NodeId
 
-    source_pre_norm: OpinionNorm
-    target_pre_norm: OpinionNorm
+    source_pre_norm: OpinionNorm | None
+    target_pre_norm: OpinionNorm | None
 
     source_pre_raw: float | None = None
     target_pre_raw: float | None = None
@@ -291,8 +327,8 @@ class AgentUpdate(StrictModel):
     pre_raw: float | None = None
     post_raw: float | None = None
 
-    pre_norm: OpinionNorm
-    post_norm: OpinionNorm
+    pre_norm: OpinionNorm | None
+    post_norm: OpinionNorm | None
 
     update_rule: str = Field(min_length=1)
 
@@ -301,7 +337,7 @@ class AgentUpdate(StrictModel):
 
     @model_validator(mode="after")
     def check_update(self) -> Self:
-        if (self.pre_raw is None) != (self.post_raw is None):
+        if self.update_rule != "llm_self_report" and (self.pre_raw is None) != (self.post_raw is None):
             raise ValueError("pre_raw and post_raw must both be present or absent")
 
         if len(self.trigger_event_ids) != len(set(self.trigger_event_ids)):
@@ -351,8 +387,8 @@ class OpinionSnapshot(StrictModel):
     sweep: int = Field(ge=0)
     agent_id: int = Field(ge=0)
 
-    opinion_bin: OpinionBin
-    opinion_norm: float = Field(ge=-1, le=1)
+    opinion_bin: OpinionBin | None
+    opinion_norm: OpinionNorm | None
 
     opinion_raw: float | None = None
 
@@ -371,7 +407,10 @@ class OpinionSnapshot(StrictModel):
 
     @model_validator(mode="after")
     def check_opinion(self) -> Self:
-        if self.opinion_norm != self.opinion_bin / 2:
+        if self.observation_method == "llm_self_report":
+            if self.opinion_bin != ScoredOpinion(score=self.opinion_norm).category:
+                raise ValueError("opinion_bin must match the reported score")
+        elif self.opinion_bin is None or self.opinion_norm != self.opinion_bin / 2:
             raise ValueError("opinion_norm must equal opinion_bin / 2")
         return self
 
@@ -382,13 +421,13 @@ class LLMMessage(StrictModel):
     event_id: int
 
     agent_id: int
-    message_type: Literal["utterance", "reaction", "memory_summary"]
+    message_type: Literal["utterance", "reaction", "memory_summary", "initial"]
 
     text: str
     stance_self_reported: OpinionBin | None = None
     stance_classified: OpinionBin | None = None
 
-    opinion: Opinion | None = Field(default=None, exclude_if=lambda value: value is None)
+    opinion: Opinion | ScoredOpinion | None = Field(default=None, exclude_if=lambda value: value is None)
 
     classifier_id: str | None = None
     classifier_version: str | None = None
@@ -400,7 +439,7 @@ class LLMCall(StrictModel):
     event_id: int
 
     agent_id: int
-    call_purpose: Literal["speaker", "listener", "classifier", "memory_update"]
+    call_purpose: Literal["speaker", "listener", "classifier", "memory_update", "initial"]
 
     provider: str
     model_id: str
@@ -444,16 +483,17 @@ class MetricRow(StrictModel):
     n_valid_agents: int = Field(ge=0)
 
 
-def is_stable_window(events: Collection[InteractionResult], opinions: dict[int, float]) -> bool:
+def is_stable_window(events: Collection[InteractionResult], opinions: dict[int, float | None]) -> bool:
     if {event.target for event in events} != opinions.keys():
         return False
     # Only listeners update. A change is visible at their next contact or in their final opinion.
     if any(event.status != "ok" or event.target_pre_norm != opinions[event.target]
            or event.source_pre_norm != opinions[event.source] for event in events):
         return False
-    if min(opinions.values()) < 0 < max(opinions.values()):
+    known = [value for value in opinions.values() if value is not None]
+    if known and min(known) < 0 < max(known):
         directions = {event.target_pre_norm > 0 for event in events
-                      if event.source_pre_norm * event.target_pre_norm < 0}
+                      if (event.source_pre_norm or 0) * (event.target_pre_norm or 0) < 0}
         return len(directions) == 2
     return True
 

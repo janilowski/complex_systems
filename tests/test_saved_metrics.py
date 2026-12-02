@@ -68,6 +68,30 @@ class SavedMetricsTests(unittest.TestCase):
         self.assertEqual(_neighbor_correlation(bins, []), (None, 0))
         self.assertEqual(_neighbor_correlation(np.zeros(5), contacts), (None, 4))
         self.assertEqual(_neighbor_correlation(bins, {(0, 1), (0, 2)}), (None, 2))
+        value, n = _neighbor_correlation(np.array([np.nan, 0, 0.56]), contacts={(0, 1), (1, 2), (2, 1)})
+        self.assertAlmostEqual(value, -1.0)
+        self.assertEqual(n, 2)
+
+    def test_blind_scores_keep_undecided_separate_from_zero(self):
+        model = schemas.ModelConfig(model_family="llm", model_variant="local", protocol_mode="matched_exposure",
+            implementation_version="1", parameters={"temperature": 0, "memory_type": "cumulative", "memory_policy": "all",
+            "max_events": 20, "include_own_messages": True, "persona_condition": "distinct", "blind_start": True})
+        storage.write_json_atomic(self.run / "model.json", model)
+        for row in self.rows:
+            row.observation_method = "llm_self_report"
+            score = {0: 0.0, 1: 0.56}.get(row.agent_id) if row.sweep == 0 else None
+            row.opinion_norm = row.opinion_raw = score
+            row.opinion_bin = None if score is None else int(score > 0)
+        storage.write_csv(self.run / "snapshots.csv", self.rows, schemas.OpinionSnapshot)
+        output = self.run / "metrics.csv"
+        summary = analyze(self.run, output)
+        metrics = {(r.sweep, r.metric_name): r for r in storage.read_csv(output, schemas.MetricRow)}
+        self.assertEqual((metrics[0, "mean"].metric_value, metrics[0, "mean"].n_valid_agents), (0.28, 2))
+        self.assertEqual(metrics[0, "share_undecided"].metric_value, (self.scenario.n_agents - 2) / self.scenario.n_agents)
+        self.assertIsNone(metrics[1, "mean"].metric_value)
+        self.assertEqual(metrics[1, "share_undecided"].metric_value, 1)
+        self.assertEqual(summary["n_undecided"], self.scenario.n_agents)
+        self.assertNotIn("regime", summary)
 
     def test_native_baumann_uses_unique_directed_contacts(self):
         model = self.models["baumann"]

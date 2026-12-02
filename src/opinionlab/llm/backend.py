@@ -14,7 +14,7 @@ from opinionlab.schemas import LLMCall
 from opinionlab.storage import append_jsonl, content_hash, prompt_hash
 
 from .budget import BudgetExceeded, CacheMode, OpenAIBudget
-from .schemas import Opinion, ReviewReply, WriteReply
+from .schemas import Opinion, ReviewReply, ScoredReply, WriteReply
 
 
 class ActionError(RuntimeError):
@@ -152,6 +152,8 @@ def seed_for(seed, event_id, role, attempt):
 
 def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, expected=None):
     schema = WriteReply if role == "speaker" else ReviewReply
+    if event_id != 0 and manifest.model.parameters.get("blind_start"):
+        schema = ScoredReply
     strategy = ProviderStrategy(schema, strict=True if isinstance(chat, OpenAIChat) else None)
     agent = create_agent(chat, tools=[], response_format=strategy)
     correction = ""
@@ -186,6 +188,8 @@ def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, 
             error = str(exc)
             correction = ("\nPowtórz odpowiedź w wymaganym formacie. "
                           "Użyj krótkiego tekstu i zgodnej pary position oraz strength.")
+            if schema is ScoredReply:
+                correction = "\nPodaj krótki tekst oraz score od -1 do 1 z dokładnością do 0,01 albo null."
             if error == "write_state_mismatch":
                 correction = f"\nW polu opinion podaj dokładnie: {expected.model_dump_json()}."
         except Exception as exc:

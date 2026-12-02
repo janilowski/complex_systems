@@ -23,11 +23,11 @@ from opinionlab import schemas, storage
 from opinionlab.analysis.review import review_sample
 
 from .__main__ import git_commit, package_versions, save_cost
-from .agent import load_prompts, prompt_hashes
+from .agent import ASSIGNED_PROMPTS, BLIND_PROMPTS, load_prompts, prompt_hashes
 from .backend import ActionError, OpenAIChat, generate, probe
 from .budget import NANODOLLARS, OpenAIBudget
-from .schemas import OpenAIRuntime, RunCost, RunDetails
-from .simulation import export, now, simulate
+from .schemas import Message, OpenAIRuntime, RunCost, RunDetails
+from .simulation import FailedInitialization, export, now, simulate
 
 
 class _PinnedChat(OpenAIChat):
@@ -90,7 +90,7 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
             or old.model_config_hash != storage.content_hash(old.model.model_dump(mode="json"))
             or details.sampling != expected_sampling or old.model.protocol_mode != "matched_exposure"
             or (parameters["memory_type"], parameters["memory_policy"], parameters["include_own_messages"],
-                parameters["max_events"]) != ("cumulative", "all_committed_exchanges", True, len(scenario.schedule))
+                parameters["max_events"]) != ("cumulative", "all_committed_exchanges", True, max(1, len(scenario.schedule)))
             or old.python_version != platform.python_version() or old.package_versions != package_versions()):
         raise ValueError("Original model, sampling or software environment mismatch")
     if (storage.read_csv(source / "graph.csv", schemas.EdgeSpec) != scenario.edges
@@ -98,14 +98,27 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
             or details.graph_hash != storage.content_hash({"edges": [e.model_dump() for e in scenario.edges]})
             or details.schedule_hash != storage.content_hash({"schedule": [e.model_dump() for e in scenario.schedule]})):
         raise ValueError("Original graph or schedule mismatch")
-    prompts = load_prompts(Path("prompts/llm"))
+    blind_start = parameters.get("blind_start", False)
+    prompts = load_prompts(Path("prompts/llm"), BLIND_PROMPTS if blind_start else ASSIGNED_PROMPTS)
     if (prompt_hashes(prompts) != old.prompt_hashes or any(
             (source / f"prompt-{name}.txt").read_text(encoding="utf-8") != text for name, text in prompts.items())):
         raise ValueError("Original prompts differ")
 
-    failure = storage.read_json(source / "failed_event.json", schemas.InteractionResult)
-    if (failure.run_id, failure.scenario_id, failure.status) != (old.run_id, old.scenario_id, "failed"):
-        raise ValueError("Unexpected failed event")
+    if (source / "failed_initial.json").exists():
+        if not blind_start or (source / "failed_event.json").exists():
+            raise ValueError("Unexpected failed initial answer")
+        failure = storage.read_json(source / "failed_initial.json", FailedInitialization)
+        failed_key = (-failure.agent_id - 1, failure.agent_id, "initial")
+        diagnostic = "failed_initial"
+    else:
+        failure = storage.read_json(source / "failed_event.json", schemas.InteractionResult)
+        planned = next((e for e in scenario.schedule if e.event_id == failure.event_id), None)
+        if (planned is None or (failure.run_id, failure.scenario_id, failure.status) != (old.run_id, old.scenario_id, "failed")
+                or (failure.sweep, failure.source, failure.target) != (planned.sweep, planned.source, planned.target)):
+            raise ValueError("Unexpected failed event")
+        failed_key = (failure.event_id, failure.target, "listener") if failure.exposure_delivered else (
+            failure.event_id, failure.source, "speaker")
+        diagnostic = "failed_event"
     budget, original_charge = _original_budget(source, old.provider_model, failure.error_code)
     parent_cost = storage.read_json(source / "cost.json", RunCost)
     manifest = old.model_copy(update={"status": "running", "finished_at": None})
@@ -123,7 +136,7 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
     provenance = {
         "execution_id": uuid4().hex, "started_at": now(), "git_commit": git_commit(),
         "original_manifest": old.model_dump(mode="json"), "original_cost": parent_cost.model_dump(mode="json"),
-        "failed_event": failure.model_dump(mode="json"), "original_source_hash": details.source_hash,
+        diagnostic: failure.model_dump(mode="json"), "original_source_hash": details.source_hash,
         "original_accounted_usd": str(Decimal(original_charge) / NANODOLLARS),
         "source_hash": storage.content_hash({str(p.relative_to(code)): storage.prompt_hash(p.read_text())
                                              for p in code.rglob("*.py")}),
@@ -200,12 +213,9 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
 
                 # The last budget refusal made no request. Resume that exact role,
                 # including a previously accepted speaker in the unfinished exchange.
-                planned = next(e for e in scenario.schedule if e.event_id == event_id)
                 if (len(calls) != 1 or last.raw_response or last.provider_request_id
                         or last.input_tokens is not None or last.output_tokens is not None
-                        or next(groups, None) is not None or not revision
-                        or (event_id, planned.sweep, planned.source, planned.target, role == "listener")
-                        != (failure.event_id, failure.sweep, failure.source, failure.target, failure.exposure_delivered)):
+                        or next(groups, None) is not None or not revision or key != failed_key):
                     raise ValueError("Stop differs from the terminal unbilled attempt")
                 if (totals["attempts"], totals["retries"], totals["failures"], totals["inputs"], totals["outputs"]
                         ) != (parent_cost.attempt_count, parent_cost.retries, parent_cost.failed_attempts,
@@ -214,16 +224,15 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
                 for name in ("events.jsonl", "messages.jsonl"):
                     if not filecmp.cmp(source / name, output / name, shallow=False):
                         raise ValueError(f"Original committed prefix differs in {name}")
-                opinions = {agent.agent_id: agent.initial_bin for agent in scenario.agents}
-                with (output / "messages.jsonl").open(encoding="utf-8") as messages:
-                    for line in messages:
-                        message = json.loads(line)
-                        if message["message_type"] == "reaction":
-                            opinions[message["agent_id"]] = message["stance_self_reported"]
-                speaker, listener = opinions[planned.source], opinions[planned.target]
-                if (failure.source_pre_raw, failure.target_pre_raw, failure.source_pre_norm, failure.target_pre_norm
-                        ) != (speaker, listener, speaker / 2, listener / 2):
-                    raise ValueError("Original failed contact has a different starting opinion")
+                if isinstance(failure, schemas.InteractionResult):
+                    opinions = {agent.agent_id: agent.initial_opinion for agent in scenario.agents}
+                    for message in storage.read_jsonl(output / "messages.jsonl", Message):
+                        if message.message_type in ("initial", "reaction"):
+                            opinions[message.agent_id] = message.opinion
+                    speaker, listener = opinions[failure.source], opinions[failure.target]
+                    if (failure.source_pre_raw, failure.target_pre_raw, failure.source_pre_norm, failure.target_pre_norm
+                            ) != (speaker.raw, listener.raw, speaker.normalized, listener.normalized):
+                        raise ValueError("Original failed contact has a different starting opinion")
                 # Another worker may have finished replaying the same prefix first.
                 with closing(sqlite3.connect(budget.path)) as db, db:
                     db.execute("BEGIN IMMEDIATE")

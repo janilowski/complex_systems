@@ -18,7 +18,7 @@ from langsmith import tracing_context
 from opinionlab import schemas, storage
 from opinionlab.analysis.review import review_sample
 
-from .agent import load_prompts, prompt_hashes
+from .agent import ASSIGNED_PROMPTS, BLIND_PROMPTS, load_prompts, prompt_hashes
 from .backend import LlamaChat, OpenAIChat, generate, probe
 from .budget import OpenAIBudget
 from .schemas import OpenAIRuntime, RunCost, RunDetails, Runtime
@@ -89,10 +89,12 @@ def run(args, client, runtime):
     scenario = storage.read_json(args.scenario, schemas.Scenario)
     if scenario.scenario_id != storage.scenario_hash(scenario):
         raise ValueError("Scenario ID does not match the scenario hash")
-    if any(not (agent.persona_text or "").strip() or agent.initial_opinion is None
-           for agent in scenario.agents):
-        raise ValueError("Every LLM agent needs persona_text and initial_opinion")
-    prompts = load_prompts(args.prompts)
+    if any(not (agent.persona_text or "").strip() for agent in scenario.agents):
+        raise ValueError("Every LLM agent needs persona_text")
+    blind_start = getattr(args, "blind_start", False)
+    if not blind_start and any(agent.initial_opinion is None for agent in scenario.agents):
+        raise ValueError("Provide initial_opinion for each agent or select --blind-start")
+    prompts = load_prompts(args.prompts, BLIND_PROMPTS if blind_start else ASSIGNED_PROMPTS)
     hosted = isinstance(runtime, OpenAIRuntime)
     local_details = {}
     if hosted:
@@ -122,6 +124,7 @@ def run(args, client, runtime):
         model_family="llm", model_variant=variant, protocol_mode="matched_exposure",
         implementation_version="1", parameters={
             **parameters,
+            "blind_start": blind_start,
             "stop_after_unchanged": args.stop_after_unchanged,
             "memory_type": "cumulative", "memory_policy": "all_committed_exchanges",
             "max_events": max(1, len(scenario.schedule)), "include_own_messages": True,
@@ -198,6 +201,8 @@ def main():
         command.add_argument("--prompts", type=Path, default=Path("prompts/llm"))
         command.add_argument("--runs", type=Path, default=Path("runs"))
         command.add_argument("--repetition", type=int, default=0)
+        command.add_argument("--blind-start", action="store_true",
+                             help="elicit each agent's own score (hundredths or undecided) before any contact")
         command.add_argument("--stop-after-unchanged", type=int, metavar="N",
                              help="stop after N unchanged exchanges covering all listeners and both opposing directions")
     execute.add_argument("runtime", type=Path)

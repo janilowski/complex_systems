@@ -26,8 +26,8 @@ class OpenAICLITests(unittest.TestCase):
         self.runs = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.requests = []
 
-    def run_cli(self, handler, *args, model="gpt-6.2-sol"):
-        argv = ["opinionlab.llm", "openai", "scenarios/llm-smoke.json", "--model", model,
+    def run_cli(self, handler, *args, model="gpt-6.2-sol", scenario="scenarios/llm-smoke.json"):
+        argv = ["opinionlab.llm", "openai", str(scenario), "--model", model,
                 "--runs", str(self.runs), *args]
         client = httpx.Client(base_url="https://api.openai.com", transport=httpx.MockTransport(handler))
         with patch.object(sys, "argv", argv), patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}), \
@@ -78,6 +78,53 @@ class OpenAICLITests(unittest.TestCase):
         self.run_cli(self.reply, model="another-chat-model")
         self.assertEqual(self.requests[0]["model"], "another-chat-model")
         self.assertNotIn("reasoning_effort", self.requests[0])
+
+    def test_blind_start_ignores_survey_answers_and_rebuilds_exact_scores(self):
+        scores = [None, 0, 0.56, -0.02, 0.7]
+        def respond(request):
+            response = self.reply(request)
+            index = len(self.requests) - 1
+            if index < 2:
+                return response  # Protocol probes
+            reply = response.json()
+            message = reply["choices"][0]["message"]
+            state = json.loads(message["content"])["opinion"]
+            score = scores[index - 2] if index < 7 else state["score"]
+            if index == 8:  # First listener slightly revises their score.
+                score = -0.03
+            if index == 10:  # Second listener moves from undecided to neutral.
+                score = 0
+            message["content"] = json.dumps({"text": "Moja odpowiedź.", "opinion": {"score": score}})
+            return httpx.Response(200, json=reply)
+
+        self.run_cli(respond, "--blind-start")
+        directory, = self.runs.iterdir()
+        original_requests = self.requests.copy()
+        attempts = storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)
+        self.assertEqual([(a.agent_id, a.call_purpose) for a in attempts[2:7]],
+                         [(agent, "initial") for agent in range(5)])
+        self.assertEqual(len({a.call_id for a in attempts}), len(attempts))
+        rows = storage.read_csv(directory / "snapshots.csv", schemas.OpinionSnapshot)
+        self.assertEqual([r.opinion_norm for r in rows if r.sweep == 0], scores)
+        self.assertEqual([r.opinion_bin for r in rows[:2]], [None, 0])
+        self.assertEqual((rows[5].opinion_norm, rows[5].opinion_changes_total), (0, 1))
+        self.assertEqual(rows[8].opinion_norm, -0.03)
+        with patch.object(sys, "argv", ["opinionlab.llm", "rebuild", str(directory), str(directory / "rebuilt")]):
+            cli.main()
+        for name in ("snapshots.csv", "trajectory.csv", "updates.jsonl"):
+            self.assertEqual((directory / name).read_bytes(), (directory / "rebuilt" / name).read_bytes())
+
+        # Removing the human answers must leave every request to the model identical.
+        scenario = storage.read_json(directory / "scenario.json", schemas.Scenario)
+        for agent in scenario.agents:
+            agent.initial_opinion = agent.initial_bin = agent.initial_norm = agent.initial_raw = None
+            agent.survey_answer = "Trudno powiedzieć."
+        scenario.scenario_id = storage.scenario_hash(scenario)
+        path = self.runs / "profiles.json"
+        storage.write_json(path, scenario)
+        self.requests.clear()
+        self.run_cli(respond, "--blind-start", scenario=path)
+        self.assertEqual(self.requests, original_requests)
 
     def test_quiet_run_finishes_at_sweep_boundary_and_rebuilds(self):
         self.run_cli(self.reply, "--stop-after-unchanged", "8", "--reasoning-effort", "medium")

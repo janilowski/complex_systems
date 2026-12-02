@@ -36,6 +36,8 @@ class BudgetContinuationTests(unittest.TestCase):
         prompt = payload["messages"][0]["content"]
         self.requests.append(prompt)
         opinion = {"position": "support", "strength": 1}
+        if payload["response_format"]["json_schema"]["name"] == "ScoredReply":
+            opinion = {"score": None if "Anna" in prompt else 0.56}
         for line in prompt.splitlines():
             if line.startswith("Aktualne stanowisko: "):
                 opinion = json.loads(line.removeprefix("Aktualne stanowisko: "))
@@ -49,11 +51,11 @@ class BudgetContinuationTests(unittest.TestCase):
                       "prompt_tokens_details": {"cache_write_tokens": 0, "cached_tokens": 0}},
         })
 
-    def start(self, name, limit, window=None):
+    def start(self, name, limit, window=None, **options):
         folder = self.root / name
         args = SimpleNamespace(scenario=self.scenario, runs=folder, prompts=Path("prompts/llm"),
                                repetition=0, reasoning_effort="low", budget_usd=limit, stop_after_unchanged=window,
-                               budget_ledger=folder / "budget.sqlite")
+                               budget_ledger=folder / "budget.sqlite", **options)
         # Reproduce the original runner's full-window reservation at a mid-sweep stop.
         original = OpenAIBudget.reserve
         def reserve(budget, tokens):
@@ -63,8 +65,8 @@ class BudgetContinuationTests(unittest.TestCase):
                 raise RuntimeError(str(exc)) from exc
 
         with patch.object(OpenAIBudget, "reserve", reserve):
-            if limit == "4.637":
-                with self.assertRaisesRegex(ExchangeFailed, "budget limit"):
+            if limit != "10":
+                with self.assertRaisesRegex(RuntimeError, "budget limit"):
                     run(args, self.client, OpenAIRuntime(model_id="gpt-6.2-sol"))
             else:
                 run(args, self.client, OpenAIRuntime(model_id="gpt-6.2-sol"))
@@ -108,6 +110,21 @@ class BudgetContinuationTests(unittest.TestCase):
         with self.assertRaisesRegex((ValueError, ExchangeFailed), "prefix"):
             resume(stopped, self.root / "invalid", self.scenario, self.client)
         self.assertEqual(len(self.requests), count)
+
+    def test_blind_budget_stops_replay_the_same_initial_answers(self):
+        full = self.start("full", "10", blind_start=True)
+        expected = self.requests.copy()
+        for limit, diagnostic in (("4.629", "failed_initial"), ("4.637", "failed_event")):
+            with self.subTest(diagnostic):
+                self.requests.clear()
+                stopped = self.start(limit, limit, blind_start=True)
+                self.assertTrue((stopped / f"{diagnostic}.json").exists())
+                result = self.root / diagnostic
+                resume(stopped, result, self.scenario, self.client)
+                self.assertEqual(self.requests, expected)
+                for name, model in (("messages.jsonl", Message), ("events.jsonl", schemas.InteractionResult)):
+                    self.assertEqual([r.model_dump(exclude={"run_id"}) for r in storage.read_jsonl(full / name, model)],
+                                     [r.model_dump(exclude={"run_id"}) for r in storage.read_jsonl(result / name, model)])
 
     def test_revision_change_aborts_without_committing_the_changed_reply(self):
         stopped = self.start("stopped", "4.637")

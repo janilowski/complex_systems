@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field
 
-from opinionlab.schemas import LLMMessage, Opinion, StrictModel
+from opinionlab.schemas import LLMMessage, Opinion, OpinionNorm, ScoredOpinion, StrictModel
 
 
 class Reply(StrictModel):
@@ -20,8 +20,12 @@ class ReviewReply(Reply):
     pass
 
 
+class ScoredReply(Reply):
+    opinion: ScoredOpinion
+
+
 class Message(LLMMessage):
-    opinion: Opinion
+    opinion: Opinion | ScoredOpinion
 
 
 class TrajectoryRow(StrictModel):
@@ -33,6 +37,18 @@ class TrajectoryRow(StrictModel):
     position: Literal["oppose", "neutral", "support"]
     strength: int
     observation_method: Literal["initial_assignment", "llm_self_report"]
+    updated: bool
+    last_update_event_id: int | None
+
+
+class ScoredTrajectoryRow(StrictModel):
+    run_id: str
+    scenario_id: str
+    event_id: int
+    sweep: int
+    agent_id: int
+    score: OpinionNorm | None
+    observation_method: Literal["llm_self_report"]
     updated: bool
     last_update_event_id: int | None
 

@@ -156,6 +156,25 @@ jego siły. Każdy agent musi w tym czasie być słuchaczem. Jeśli nadal są zw
 i przeciwnicy, muszą też odbyć się rozmowy między nimi w obu kierunkach.
 Manifest zapisuje numer ostatniej rundy w `stopped_after_sweep`, gdy przebieg kończy się wcześniej.
 
+### Ślepy start
+
+Dodaj `--blind-start` do `openai` lub `run`. Przed pierwszą rozmową każdy agent
+osobno dostaje profil i pytanie. To jedno dodatkowe wywołanie na agenta przy
+pierwszej poprawnej odpowiedzi. Wynik trafia do rundy 0 i do `messages.jsonl`
+jako `initial`. W tym trybie można pominąć `initial_opinion`, `initial_bin`
+i `initial_norm`. Oryginalną odpowiedź respondenta, również „trudno powiedzieć”,
+można zapisać osobno w polu `survey_answer`. Model jej nie widzi. Pominięcie
+tego pola oznacza brak danych o odpowiedzi. Sam profil też powinien być wolny
+od podpowiedzi.
+
+Agent podaje `opinion.score` od −1 do +1 z krokiem 0,01. `0.56` oznacza
+poparcie dla tezy, `0` świadomą neutralność, a `null` brak zdania.
+Dokładny wynik jest w `snapshots.csv` (`opinion_norm`) i `trajectory.csv` (`score`).
+Puste pole oznacza brak zdania. Analiza podaje osobno udział niezdecydowanych,
+a średnią i wariancję liczy wśród osób z określoną opinią. Ten wariant analizy
+pomija klasyfikację końcową opartą na pięciu kategoriach. Reguła zatrzymania
+uwzględnia zmianę nawet o 0,01 oraz przejścia między brakiem zdania a liczbą.
+
 ### Uruchomienie lokalne
 
 1. Zainstaluj zależności przez `uv sync --locked --group llm --group plot`.
