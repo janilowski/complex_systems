@@ -122,6 +122,7 @@ def run(args, client, runtime):
         model_family="llm", model_variant=variant, protocol_mode="matched_exposure",
         implementation_version="1", parameters={
             **parameters,
+            "stop_after_unchanged": args.stop_after_unchanged,
             "memory_type": "cumulative", "memory_policy": "all_committed_exchanges",
             "max_events": max(1, len(scenario.schedule)), "include_own_messages": True,
             "persona_condition": "distinct",
@@ -167,11 +168,13 @@ def run(args, client, runtime):
         try:
             with tracing_context(enabled=False):
                 probe(generate_reply)
-                simulate(scenario, prompts, directory, manifest, generate_reply)
+                stopped_after_sweep = simulate(scenario, prompts, directory, manifest, generate_reply)
         finally:
             messages = export(directory, directory, scenario, manifest)
             review_sample(directory, messages, scenario)
-        completed = manifest.model_copy(update={"status": "completed", "finished_at": now()})
+        completed = manifest.model_copy(update={
+            "status": "completed", "finished_at": now(), "stopped_after_sweep": stopped_after_sweep,
+        })
         save_cost(directory, completed)
         storage.update_manifest(manifest_path, completed, scenario)
     except (Exception, KeyboardInterrupt) as exc:
@@ -195,6 +198,8 @@ def main():
         command.add_argument("--prompts", type=Path, default=Path("prompts/llm"))
         command.add_argument("--runs", type=Path, default=Path("runs"))
         command.add_argument("--repetition", type=int, default=0)
+        command.add_argument("--stop-after-unchanged", type=int, metavar="N",
+                             help="stop after N unchanged exchanges covering all listeners and both opposing directions")
     execute.add_argument("runtime", type=Path)
     execute.add_argument("--temperature", type=float, default=0.0)
     hosted.add_argument("--model", required=True, help="OpenAI model ID supporting structured outputs")

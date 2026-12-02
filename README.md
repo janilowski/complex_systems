@@ -141,7 +141,7 @@ person, promptów, harmonogramu i formatu wyników co lokalny Qwen.
 
 ```sh
 uv run --locked --group llm --env-file .env python -m opinionlab.llm openai \
-  scenarios/llm-smoke.json --model gpt-6-luna --reasoning-effort low
+  scenarios/llm-smoke.json --model gpt-6-luna --reasoning-effort medium
 ```
 
 Dla Sol podaj `--model gpt-6.2-sol`. Próba obejmuje 10 rozmów i dwa wywołania
@@ -149,6 +149,12 @@ kontrolne, czyli 22 płatne wywołania przy pierwszej poprawnej odpowiedzi.
 Każda próba trafia do `attempts.jsonl`, a sumy tokenów do `cost.json`.
 Można podać inny model obsługujący Chat Completions i Structured Outputs.
 Parametr `--reasoning-effort` jest opcjonalny.
+
+W dłuższych przebiegach LLM opcja `--stop-after-unchanged 100` kończy symulację
+na końcu rundy, jeśli przez ostatnie 100 rozmów nikt nie zmienił stanowiska ani
+jego siły. Każdy agent musi w tym czasie być słuchaczem. Jeśli nadal są zwolennicy
+i przeciwnicy, muszą też odbyć się rozmowy między nimi w obu kierunkach.
+Manifest zapisuje numer ostatniej rundy w `stopped_after_sweep`, gdy przebieg kończy się wcześniej.
 
 ### Uruchomienie lokalne
 

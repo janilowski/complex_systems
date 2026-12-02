@@ -137,6 +137,7 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
     live = None
     revision = None
     status = "failed"
+    stopped_after_sweep = None
     try:
         with (output / "attempts.jsonl").open("rb") as file, tempfile.TemporaryDirectory() as temp:
             groups = groupby(_read_attempts(file), key=lambda c: (c.event_id, c.agent_id, c.call_purpose))
@@ -239,7 +240,7 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
 
             with tracing_context(enabled=False):
                 probe(reply)
-                simulate(scenario, prompts, output, manifest, reply)
+                stopped_after_sweep = simulate(scenario, prompts, output, manifest, reply)
             if live is None:
                 raise ValueError("Replay never reached a verified budget stop")
         status = "completed"
@@ -251,7 +252,10 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
         # The resumed segment has its own attempt IDs and durable per-call log.
         for call in storage.read_jsonl(segment / "attempts.jsonl", schemas.LLMCall):
             storage.append_jsonl(output / "attempts.jsonl", call.model_copy(update={"call_id": "continued-" + call.call_id}))
-        finished = manifest.model_copy(update={"status": status, "finished_at": now()})
+        finished = manifest.model_copy(update={
+            "status": status, "finished_at": now(),
+            "stopped_after_sweep": stopped_after_sweep if status == "completed" else None,
+        })
         with closing(sqlite3.connect(budget.path)) as db:
             balance, = db.execute("SELECT COALESCE(SUM(amount_nusd),0) FROM requests WHERE model=?",
                                   (budget.model,)).fetchone()

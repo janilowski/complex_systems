@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -163,6 +164,7 @@ class LLMParameters(StrictModel):
     max_events: int = Field(gt=0)
     include_own_messages: bool
     persona_condition: str
+    stop_after_unchanged: int | None = Field(default=None, gt=0, strict=True, exclude_if=lambda value: value is None)
 
 
 class ModelConfig(StrictModel):
@@ -205,6 +207,18 @@ class RunManifest(StrictModel):
     provider_model: str | None = None
     model_revision: str | None = None
     llm_seed_supported: bool | None = None
+    stopped_after_sweep: int | None = Field(default=None, gt=0, strict=True, exclude_if=lambda value: value is None)
+
+    def observed_sweeps(self, scenario: Scenario) -> int:
+        stop = self.stopped_after_sweep
+        if stop is None:
+            return scenario.n_sweeps
+        window = self.model.parameters.get("stop_after_unchanged")
+        if (self.status != "completed" or self.model.model_family != "llm"
+                or self.model.protocol_mode != "matched_exposure" or not window
+                or not 0 < stop < scenario.n_sweeps or stop * scenario.exposures_per_sweep < window):
+            raise ValueError("Invalid early stop for this model, scenario and observation window")
+        return stop
 
 
 class InteractionResult(StrictModel):
@@ -430,14 +444,29 @@ class MetricRow(StrictModel):
     n_valid_agents: int = Field(ge=0)
 
 
+def is_stable_window(events: Collection[InteractionResult], opinions: dict[int, float]) -> bool:
+    if {event.target for event in events} != opinions.keys():
+        return False
+    # Only listeners update. A change is visible at their next contact or in their final opinion.
+    if any(event.status != "ok" or event.target_pre_norm != opinions[event.target]
+           or event.source_pre_norm != opinions[event.source] for event in events):
+        return False
+    if min(opinions.values()) < 0 < max(opinions.values()):
+        directions = {event.target_pre_norm > 0 for event in events
+                      if event.source_pre_norm * event.target_pre_norm < 0}
+        return len(directions) == 2
+    return True
+
+
 def validate_snapshots(
     snapshots: list[OpinionSnapshot], scenario: Scenario, manifest: RunManifest
 ) -> None:
+    last_sweep = manifest.observed_sweeps(scenario)
     keys = set()
     for row in snapshots:
         if row.run_id != manifest.run_id or row.scenario_id != scenario.scenario_id:
             raise ValueError("snapshot belongs to another run or scenario")
-        if row.agent_id >= scenario.n_agents or row.sweep > scenario.n_sweeps:
+        if row.agent_id >= scenario.n_agents or row.sweep > last_sweep:
             raise ValueError("snapshot agent or sweep is out of range")
         key = (row.sweep, row.agent_id)
         if key in keys:
@@ -445,7 +474,5 @@ def validate_snapshots(
         keys.add(key)
     if manifest.scenario_id != scenario.scenario_id:
         raise ValueError("manifest belongs to another scenario")
-    if manifest.status == "completed" and len(keys) != scenario.n_agents * (
-        scenario.n_sweeps + 1
-    ):
+    if manifest.status == "completed" and len(keys) != scenario.n_agents * (last_sweep + 1):
         raise ValueError("completed run must contain every snapshot")

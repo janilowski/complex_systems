@@ -1,3 +1,4 @@
+from collections import deque
 from datetime import datetime, timezone
 from itertools import groupby
 
@@ -11,11 +12,13 @@ class ExchangeFailed(RuntimeError):
     pass
 
 
-def simulate(scenario, prompts, directory, manifest, generate_reply):
+def simulate(scenario, prompts, directory, manifest, generate_reply) -> int | None:
     initial = {agent.agent_id: agent.initial_opinion for agent in scenario.agents}
     current = initial.copy()
     history = {agent.agent_id: [] for agent in scenario.agents}
     personas = {agent.agent_id: agent.persona_text for agent in scenario.agents}
+    window = manifest.model.parameters.get("stop_after_unchanged")
+    recent = deque(maxlen=min(window or 0, len(scenario.schedule)))
 
     def ask(event, agent_id, role, message=None):
         prompt = render(prompts, scenario.topic, personas[agent_id], initial[agent_id],
@@ -52,14 +55,22 @@ def simulate(scenario, prompts, directory, manifest, generate_reply):
             messages.append(message)
 
         # The event commits both messages. Orphaned messages are ignored on replay.
-        storage.append_jsonl(directory / "events.jsonl", schemas.InteractionResult(
+        committed = schemas.InteractionResult(
             **result, exposure_delivered=True, status="ok",
             message_id=messages[0].message_id, response_id=messages[1].message_id,
-        ))
+        )
+        storage.append_jsonl(directory / "events.jsonl", committed)
         history[source].append({"event": event.event_id, "wrote": statement.text})
         history[target].append({"event": event.event_id, "read": statement.text,
                                 "replied": reaction.text, "opinion": reaction.opinion.model_dump()})
         current[target] = reaction.opinion
+        recent.append(committed)
+        if (len(recent) == window and event.event_in_sweep + 1 == scenario.exposures_per_sweep
+                and event.sweep < scenario.n_sweeps):
+            opinions = {agent_id: opinion.category / 2 for agent_id, opinion in current.items()}
+            if schemas.is_stable_window(recent, opinions):
+                return event.sweep
+    return None
 
 
 def replay(scenario, manifest, events, messages):

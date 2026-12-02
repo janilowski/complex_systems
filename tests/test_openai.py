@@ -79,6 +79,36 @@ class OpenAICLITests(unittest.TestCase):
         self.assertEqual(self.requests[0]["model"], "another-chat-model")
         self.assertNotIn("reasoning_effort", self.requests[0])
 
+    def test_quiet_run_finishes_at_sweep_boundary_and_rebuilds(self):
+        self.run_cli(self.reply, "--stop-after-unchanged", "8", "--reasoning-effort", "medium")
+        directory, = self.runs.iterdir()
+        manifest = storage.read_json(directory / "manifest.json", schemas.RunManifest)
+        self.assertEqual((manifest.status, manifest.stopped_after_sweep), ("completed", 4))
+        self.assertEqual(manifest.model.parameters["stop_after_unchanged"], 8)
+        self.assertEqual(len(self.requests), 2 + 2 * 8)
+        self.assertTrue(all("stop_after_unchanged" not in request for request in self.requests))
+        summary = analyze(directory, directory / "metrics.csv")
+        self.assertEqual(summary["stopped_after_sweep"], 4)
+        with patch.object(sys, "argv", ["opinionlab.llm", "rebuild", str(directory), str(directory / "rebuilt")]):
+            cli.main()
+        for name in ("snapshots.csv", "trajectory.csv", "updates.jsonl"):
+            self.assertEqual((directory / name).read_bytes(), (directory / "rebuilt" / name).read_bytes())
+
+        scenario = storage.read_json(directory / "scenario.json", schemas.Scenario)
+        path = directory / "manifest.json"
+        storage.write_json_atomic(path, manifest.model_copy(update={"status": "running", "finished_at": None,
+                                                                   "stopped_after_sweep": None}))
+        events = (directory / "events.jsonl").read_text().splitlines(keepends=True)
+        (directory / "events.jsonl").write_text("".join(events[:-1]))
+        with self.assertRaisesRegex(ValueError, "scheduled events"):
+            storage.update_manifest(path, manifest, scenario)
+        # A complete prefix can still contain a changed opinion.
+        last = json.loads(events[-1])
+        last["target_pre_norm"] = 0.5
+        (directory / "events.jsonl").write_text("".join(events[:-1]) + json.dumps(last) + "\n")
+        with self.assertRaisesRegex(ValueError, "unchanged"):
+            storage.update_manifest(path, manifest, scenario)
+
     def test_exhausted_quota_fails_without_retrying_or_logging_secrets(self):
         def deny(request):
             self.requests.append(request)

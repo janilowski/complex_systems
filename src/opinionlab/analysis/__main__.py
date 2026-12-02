@@ -64,7 +64,8 @@ def analyze(directory, output):
 
     rows = storage.read_csv(directory / "snapshots.csv", schemas.OpinionSnapshot)
     n = scenario.n_agents
-    if len(rows) != n * (scenario.n_sweeps + 1):
+    last_sweep = manifest.observed_sweeps(scenario) if manifest else scenario.n_sweeps
+    if len(rows) != n * (last_sweep + 1):
         raise ValueError("Expected a snapshot for every agent and sweep")
     run_id = manifest.run_id if manifest else rows[0].run_id
     rows.sort(key=attrgetter("sweep", "agent_id"))
@@ -86,6 +87,8 @@ def analyze(directory, output):
                 scope="network" if network else "population", n_valid_agents=n_neighbors if network else n,
             ))
     summary = summarize(history)
+    if manifest and manifest.stopped_after_sweep is not None:
+        summary["stopped_after_sweep"] = manifest.stopped_after_sweep
     storage.write_csv(output, metrics, schemas.MetricRow)
     return {"run_id": run_id, "scenario_id": scenario.scenario_id, "metric_version": VERSION, **summary}
 

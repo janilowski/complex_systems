@@ -49,10 +49,10 @@ class BudgetContinuationTests(unittest.TestCase):
                       "prompt_tokens_details": {"cache_write_tokens": 0, "cached_tokens": 0}},
         })
 
-    def start(self, name, limit):
+    def start(self, name, limit, window=None):
         folder = self.root / name
         args = SimpleNamespace(scenario=self.scenario, runs=folder, prompts=Path("prompts/llm"),
-                               repetition=0, reasoning_effort="low", budget_usd=limit,
+                               repetition=0, reasoning_effort="low", budget_usd=limit, stop_after_unchanged=window,
                                budget_ledger=folder / "budget.sqlite")
         # Reproduce the original runner's full-window reservation at a mid-sweep stop.
         original = OpenAIBudget.reserve
@@ -120,12 +120,14 @@ class BudgetContinuationTests(unittest.TestCase):
 
     def test_paid_structured_retry_is_replayed_without_resending_it(self):
         self.invalid_at = 4
-        self.start("full", "10")
+        self.start("full", "10", window=8)
         expected = self.requests.copy()
         self.requests.clear()
-        stopped = self.start("stopped", "4.637")
+        stopped = self.start("stopped", "4.637", window=8)
         result = self.root / "continued"
         resume(stopped, result, self.scenario, self.client)
         self.assertEqual(self.requests, expected)
+        manifest = storage.read_json(result / "manifest.json", schemas.RunManifest)
+        self.assertEqual(manifest.stopped_after_sweep, 4)
         cost = json.loads((result / "cost.json").read_text())
-        self.assertEqual((cost["attempt_count"], cost["failed_attempts"], cost["retries"]), (24, 2, 1))
+        self.assertEqual((cost["attempt_count"], cost["failed_attempts"], cost["retries"]), (20, 2, 1))
