@@ -1,7 +1,7 @@
 {
-  "server_url": "http://127.0.0.1:8080",
+  "server_url": "http://127.0.0.1:8081",
   "server_version": "b12631-e300919cc",
-  "launch_command": "llama-server --model \"$QWEN_GGUF\" --alias qwen3.5:9b --host 127.0.0.1 --port 8080 --ctx-size 4096 --parallel 1 --no-context-shift --jinja --reasoning off --gpu-layers 99",
+  "launch_command": "llama-server --model \"$QWEN_GGUF\" --alias qwen3.5:9b --host 127.0.0.1 --port 8081 --ctx-size 4096 --parallel 1 --no-context-shift --jinja --reasoning off --gpu-layers 99",
   "hardware": "Apple M1, 16 GB, macOS arm64",
   "backend": "Metal",
   "model_id": "qwen3.5:9b",

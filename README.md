@@ -227,6 +227,13 @@ uwzględnia zmianę nawet o 0,01 oraz przejścia między brakiem zdania a liczb�
    Po przerwaniu symulacji uruchom `rebuild` po zatrzymaniu procesu.
    Odzyskiwanie usuwa niedokończoną ostatnią linię dziennika.
 
+Archiwizacja runu:
+
+```sh
+mkdir -p results/your_folder
+tar -czf results/your_folder/run_archive.tar.gz -C runs ID_Z_WYJŚCIA_CLI
+```
+
 ### Klasyfikacja reakcji
 
 Klasyfikator `facebook/bart-large-mnli` ocenia teksty reakcji względem tezy

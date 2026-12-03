@@ -115,6 +115,8 @@ def verify_server(client, runtime):
 def run(args, client, runtime):
     scenario = storage.read_json(args.scenario, schemas.Scenario)
     if scenario.scenario_id != storage.scenario_hash(scenario):
+        print(f"Scenario ID: {scenario.scenario_id}")
+        print(f"Expected ID: {storage.scenario_hash(scenario)}")
         raise ValueError("Scenario ID does not match the scenario hash")
     if any(not (agent.persona_text or "").strip() for agent in scenario.agents):
         raise ValueError("Every LLM agent needs persona_text")
