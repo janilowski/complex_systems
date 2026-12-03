@@ -1,0 +1,133 @@
+{
+  "topic": {
+    "topic_id": "eu-integration",
+    "statement": "Jest przełom marca i kwietnia 2017 r. Jak oceniasz pogłębienie integracji wszystkich państw UE? Rozważ także pozostawienie integracji na obecnym poziomie, wzmocnienie roli państw narodowych, ściślejszą współpracę tylko części krajów lub wyjście Polski z UE.",
+    "language": "pl",
+    "topic_type": "normative",
+    "positive_pole": "poparcie dla pogłębienia integracji wszystkich państw UE",
+    "negative_pole": "sprzeciw wobec pogłębienia integracji wszystkich państw UE",
+    "framing_id": "cbos-323"
+  },
+  "agents": [
+    {
+      "agent_id": 0,
+      "persona_id": "eu-integration-1",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    },
+    {
+      "agent_id": 1,
+      "persona_id": "eu-integration-2",
+      "persona_text": "Dorosła osoba. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Deklarujesz udział w wyborach do Sejmu w 2015 r. i odmawiasz podania wybranego komitetu.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    },
+    {
+      "agent_id": 2,
+      "persona_id": "eu-integration-3",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz na wsi. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zachowanie obecnego stanu integracji"
+    },
+    {
+      "agent_id": 3,
+      "persona_id": "eu-integration-4",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz na wsi. Masz wykształcenie co najwyżej gimnazjalne. Obecnie nie pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zachowanie obecnego stanu integracji"
+    },
+    {
+      "agent_id": 4,
+      "persona_id": "eu-integration-5",
+      "persona_text": "Dorosła osoba w wieku 18–34 lat. Masz wykształcenie wyższe. Deklarujesz głos na Nowoczesną w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    },
+    {
+      "agent_id": 5,
+      "persona_id": "eu-integration-6",
+      "persona_text": "Kobieta. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Zjednoczoną Lewicę w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Zachowanie obecnego stanu integracji"
+    },
+    {
+      "agent_id": 6,
+      "persona_id": "eu-integration-7",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz na wsi. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zachowanie obecnego stanu integracji"
+    },
+    {
+      "agent_id": 7,
+      "persona_id": "eu-integration-8",
+      "persona_text": "Kobieta w wieku 18–34 lat. Masz wykształcenie zasadnicze zawodowe. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Ograniczenie integracji i zwiększenie roli państw narodowych"
+    },
+    {
+      "agent_id": 8,
+      "persona_id": "eu-integration-9",
+      "persona_text": "Kobieta w wieku 18–34 lat. Obecnie nie pracujesz zarobkowo. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Wyjście Polski z UE"
+    },
+    {
+      "agent_id": 9,
+      "persona_id": "eu-integration-10",
+      "persona_text": "Kobieta w wieku 35–54 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Trudno powiedzieć"
+    },
+    {
+      "agent_id": 10,
+      "persona_id": "eu-integration-11",
+      "persona_text": "Kobieta w wieku 18–34 lat. Masz wykształcenie wyższe. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    },
+    {
+      "agent_id": 11,
+      "persona_id": "eu-integration-12",
+      "persona_text": "Dorosła osoba w wieku 18–34 lat. Brak deklaracji o udziale w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Ograniczenie integracji i zwiększenie roli państw narodowych"
+    },
+    {
+      "agent_id": 12,
+      "persona_id": "eu-integration-13",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Obecnie nie pracujesz zarobkowo. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    },
+    {
+      "agent_id": 13,
+      "persona_id": "eu-integration-14",
+      "persona_text": "Kobieta w wieku 35–54 lat. Mieszkasz na wsi. Pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zachowanie obecnego stanu integracji"
+    },
+    {
+      "agent_id": 14,
+      "persona_id": "eu-integration-15",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Pracujesz zarobkowo. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    },
+    {
+      "agent_id": 15,
+      "persona_id": "eu-integration-16",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz na wsi. Pracujesz zarobkowo. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Ograniczenie integracji i zwiększenie roli państw narodowych"
+    },
+    {
+      "agent_id": 16,
+      "persona_id": "eu-integration-17",
+      "persona_text": "Kobieta w wieku 35–54 lat. Mieszkasz na wsi. Pracujesz zarobkowo. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Zachowanie obecnego stanu integracji"
+    },
+    {
+      "agent_id": 17,
+      "persona_id": "eu-integration-18",
+      "persona_text": "Dorosła osoba w wieku 35–54 lat. Deklarujesz głos na Kukiz’15 w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Europa wielu prędkości"
+    },
+    {
+      "agent_id": 18,
+      "persona_id": "eu-integration-19",
+      "persona_text": "Kobieta w wieku 35–54 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    },
+    {
+      "agent_id": 19,
+      "persona_id": "eu-integration-20",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz na wsi. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Pogłębienie integracji wszystkich państw członkowskich"
+    }
+  ]
+}

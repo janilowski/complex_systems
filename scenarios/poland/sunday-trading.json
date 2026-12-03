@@ -1,0 +1,133 @@
+{
+  "topic": {
+    "topic_id": "sunday-trading",
+    "statement": "Jest wrzesień 2016 r. W Polsce proponuje się ograniczyć handel w niedziele. Otwarte mogłyby być m.in. sklepy obsługiwane przez właściciela, stacje benzynowe, piekarnie, kioski i apteki. Zakaz nie obejmowałby wszystkich niedziel. Czy popierasz wprowadzenie takiego zakazu?",
+    "language": "pl",
+    "topic_type": "normative",
+    "positive_pole": "poparcie dla proponowanego zakazu z wyjątkami",
+    "negative_pole": "sprzeciw wobec proponowanego zakazu",
+    "framing_id": "cbos-316"
+  },
+  "agents": [
+    {
+      "agent_id": 0,
+      "persona_id": "sunday-trading-1",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Obecnie nie pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Raczej popieram"
+    },
+    {
+      "agent_id": 1,
+      "persona_id": "sunday-trading-2",
+      "persona_text": "Kobieta w wieku 35–54 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Zdecydowanie popieram"
+    },
+    {
+      "agent_id": 2,
+      "persona_id": "sunday-trading-3",
+      "persona_text": "Mężczyzna. Deklarujesz głos na Zjednoczoną Lewicę w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Trudno powiedzieć"
+    },
+    {
+      "agent_id": 3,
+      "persona_id": "sunday-trading-4",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zdecydowanie jestem przeciwny(a)"
+    },
+    {
+      "agent_id": 4,
+      "persona_id": "sunday-trading-5",
+      "persona_text": "Kobieta w wieku 35–54 lat. Deklarujesz głos na Kukiz’15 w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Raczej jestem przeciwny(a)"
+    },
+    {
+      "agent_id": 5,
+      "persona_id": "sunday-trading-6",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Raczej jestem przeciwny(a)"
+    },
+    {
+      "agent_id": 6,
+      "persona_id": "sunday-trading-7",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Obecnie nie pracujesz zarobkowo. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Zdecydowanie popieram"
+    },
+    {
+      "agent_id": 7,
+      "persona_id": "sunday-trading-8",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz na wsi. Masz wykształcenie co najwyżej gimnazjalne. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Raczej popieram"
+    },
+    {
+      "agent_id": 8,
+      "persona_id": "sunday-trading-9",
+      "persona_text": "Kobieta w wieku 18–34 lat. Pracujesz zarobkowo. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Raczej popieram"
+    },
+    {
+      "agent_id": 9,
+      "persona_id": "sunday-trading-10",
+      "persona_text": "Mężczyzna w wieku 18–34 lat. Pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zdecydowanie popieram"
+    },
+    {
+      "agent_id": 10,
+      "persona_id": "sunday-trading-11",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Deklarujesz udział w wyborach do Sejmu w 2015 r., ale nie pamiętasz wybranego komitetu.",
+      "survey_answer": "Zdecydowanie jestem przeciwny(a)"
+    },
+    {
+      "agent_id": 11,
+      "persona_id": "sunday-trading-12",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Raczej jestem przeciwny(a)"
+    },
+    {
+      "agent_id": 12,
+      "persona_id": "sunday-trading-13",
+      "persona_text": "Mężczyzna w wieku 18–34 lat. Pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Raczej popieram"
+    },
+    {
+      "agent_id": 13,
+      "persona_id": "sunday-trading-14",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Zdecydowanie popieram"
+    },
+    {
+      "agent_id": 14,
+      "persona_id": "sunday-trading-15",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz na wsi. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Zdecydowanie popieram"
+    },
+    {
+      "agent_id": 15,
+      "persona_id": "sunday-trading-16",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Raczej popieram"
+    },
+    {
+      "agent_id": 16,
+      "persona_id": "sunday-trading-17",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz na wsi. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Raczej jestem przeciwny(a)"
+    },
+    {
+      "agent_id": 17,
+      "persona_id": "sunday-trading-18",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz na wsi. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zdecydowanie popieram"
+    },
+    {
+      "agent_id": 18,
+      "persona_id": "sunday-trading-19",
+      "persona_text": "Dorosła osoba. Deklarujesz głos na Partię Razem w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Zdecydowanie jestem przeciwny(a)"
+    },
+    {
+      "agent_id": 19,
+      "persona_id": "sunday-trading-20",
+      "persona_text": "Mężczyzna w wieku 18–34 lat. Pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Zdecydowanie popieram"
+    }
+  ]
+}
