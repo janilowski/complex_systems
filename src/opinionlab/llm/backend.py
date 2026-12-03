@@ -14,6 +14,7 @@ from pydantic import Field
 from opinionlab.schemas import LLMCall
 from opinionlab.storage import append_jsonl, content_hash, prompt_hash
 
+from .agent import normalized_sentences
 from .budget import BudgetExceeded, CacheMode, OpenAIBudget
 from .schemas import Opinion, ReviewReply, ScoredReply, WriteReply
 
@@ -154,7 +155,7 @@ def seed_for(seed, event_id, role, attempt):
     return int(digest[:8], 16) % (2**32 - 1)
 
 
-def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, expected=None):
+def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, expected=None, previous_sentences=None):
     # Share the HTTP connection pool and budget, but isolate each call's mutable trace.
     chat = chat.model_copy(update={"trace": {}, "options": chat.options.copy()})
     schema = WriteReply if role == "speaker" else ReviewReply
@@ -181,6 +182,12 @@ def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, 
             )["structured_response"]
             if expected is not None and reply.opinion != expected:
                 raise ValueError("write_state_mismatch")
+            if previous_sentences is not None:
+                seen = previous_sentences.copy()
+                for sentence in normalized_sentences(reply.text):
+                    if sentence in seen:
+                        raise ValueError("repeated_sentence")
+                    seen.add(sentence)
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
             transient = isinstance(exc, httpx.TransportError) or exc.response.status_code in (
                 408, 429, 500, 502, 503, 504,
@@ -198,6 +205,8 @@ def generate(chat, directory, manifest, seed, event_id, agent_id, role, prompt, 
                 correction = "\nPodaj krótki tekst oraz score od -1 do 1 z dokładnością do 0,01 albo null."
             if error == "write_state_mismatch":
                 correction = f"\nW polu opinion podaj dokładnie: {expected.model_dump_json()}."
+            elif error == "repeated_sentence":
+                correction = f"\nZdanie „{sentence}” już się pojawiło. Napisz odpowiedź własnymi, nowymi słowami."
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             fatal = True

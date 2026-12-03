@@ -75,6 +75,17 @@ class OpenAICLITests(unittest.TestCase):
         summary = analyze(directory, directory / "metrics.csv")
         self.assertEqual(summary["run_id"], manifest.run_id)
 
+    def test_archived_standard_tier_preserves_the_model_hash(self):
+        self.run_cli(self.reply)
+        directory, = self.runs.iterdir()
+        model = json.loads((directory / "manifest.json").read_text())["model"]
+        self.assertNotIn("unique_sentences", model["parameters"])
+        self.assertNotIn("service_tier", model["parameters"])
+        for extra in ({}, {"service_tier": "default", "unique_sentences": True}):
+            model["parameters"].update(extra)
+            parsed = schemas.ModelConfig.model_validate(model)
+            self.assertEqual(storage.content_hash(parsed.model_dump()), storage.content_hash(model))
+
     def test_output_limit_is_recorded_and_sent(self):
         self.run_cli(self.reply, "--max-output-tokens", "102400")
         directory, = self.runs.iterdir()
@@ -133,6 +144,37 @@ class OpenAICLITests(unittest.TestCase):
                          {"1-speaker-1", "2-speaker-1", "2-listener-1"})
         cost = json.loads((parallel / "cost.json").read_text())
         self.assertEqual((cost["attempt_count"], cost["output_tokens"]), (5, 160))
+
+    def test_unique_sentences_follow_each_agent_across_roles(self):
+        first = "Cenię pracę w skupieniu."
+        texts = {
+            3: first, 4: first,  # Different agents may use the same sentence.
+            8: "CENIĘ PRACĘ W SKUPIENIU! Chcę to podkreślić.",
+            9: "Ważny jest też krótki dojazd.",
+            10: "Ważny jest też krótki dojazd?",
+            12: "Mam wybór. MAM WYBÓR!",
+        }
+
+        def respond(request):
+            body = self.reply(request).json()
+            index = len(self.requests)
+            message = body["choices"][0]["message"]
+            state = json.loads(message["content"])
+            state["text"] = texts.get(index, f"To moja uwaga numer {index}.")
+            message["content"] = json.dumps(state)
+            return httpx.Response(200, json=body)
+
+        self.run_cli(respond, "--unique-sentences")
+        directory, = self.runs.iterdir()
+        calls = storage.read_jsonl(directory / "attempts.jsonl", schemas.LLMCall)
+        failed = [(c.event_id, c.agent_id, c.call_purpose, c.error) for c in calls if c.status == "failed"]
+        self.assertEqual(failed, [(3, 4, "listener", "repeated_sentence"),
+                                  (4, 4, "speaker", "repeated_sentence"),
+                                  (4, 0, "listener", "repeated_sentence")])
+        messages = storage.read_jsonl(directory / "messages.jsonl", schemas.LLMMessage)
+        self.assertEqual([m.text for m in messages[:2]], [first, first])
+        self.assertEqual(len(messages), 20)
+        self.assertEqual(len(calls), 25)
 
     def test_reasoning_effort_is_optional_for_other_models(self):
         self.run_cli(self.reply, model="another-chat-model")

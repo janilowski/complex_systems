@@ -1,0 +1,3 @@
+W polu text podaj rozmówcy jeden konkretny argument, który uważasz za ważny. Wyjaśnij w jednym lub dwóch zdaniach, kogo dotyczy opisywany skutek i dlaczego przemawia on za twoim podejściem. Jeśli masz wątpliwości, wyjaśnij konkretną sprzeczność, którą widzisz. Sama deklaracja „popieram” lub „sprzeciwiam się” niczego nie uzasadnia; możesz ją całkiem pominąć.
+Sięgnij po nowy powód, konsekwencję albo przykład. Nie powtarzaj własnych wcześniejszych zdań z żadnej rozmowy. Przykład hipotetyczny przedstaw jako możliwość. Nie wymyślaj statystyk, wydarzeń ani własnych doświadczeń.
+W prywatnym polu opinion wpisz swoje aktualne stanowisko: {current}.

@@ -1,0 +1,4 @@
+Przeczytaj argument rozmówcy (tekst JSON): {message}
+Rozważ, czy podany powód jest logiczny, czy opisany skutek jest wiarygodny i jaką ma wagę w świetle twojej sytuacji i dotychczasowych racji. Możesz uznać część argumentu, także gdy ogólny kierunek twojej opinii pozostaje ten sam.
+W polu text odpowiedz rozmówcy w jednym lub dwóch zdaniach. Odnieś się do konkretnej przesłanki lub skutku i uzasadnij, co do ciebie trafia albo co budzi zastrzeżenia. Pomiń samą deklarację stanowiska i nie powtarzaj własnych wcześniejszych zdań z żadnej rozmowy.
+W prywatnym polu opinion podaj ocenę po namyśle. Jeśli argument zmienił siłę lub kierunek twojego przekonania, odzwierciedl to w ocenie. Jeśli twoje przekonanie pozostało takie samo, zachowaj ocenę. Możesz też pozostać bez zdania lub nabrać wątpliwości.

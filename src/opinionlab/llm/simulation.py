@@ -6,7 +6,7 @@ from itertools import groupby
 
 from opinionlab import schemas, storage
 
-from .agent import render, survey_question
+from .agent import normalized_sentences, render, survey_question
 from .schemas import Message, ScoredTrajectoryRow, TrajectoryRow
 
 
@@ -76,6 +76,10 @@ def simulate(scenario, prompts, directory, manifest, generate_reply, *, workers=
         prompt = render(prompts, scenario.topic, personas[agent_id], initial[agent_id],
                         current[agent_id], history[agent_id], role, message)
         expected = current[agent_id] if role == "speaker" else None
+        if manifest.model.parameters.get("unique_sentences"):
+            previous = {sentence for exchange in history[agent_id]
+                        for sentence in normalized_sentences(exchange.get("wrote") or exchange["replied"])}
+            return generate_reply(event.event_id, agent_id, role, prompt, expected, previous_sentences=previous)
         return generate_reply(event.event_id, agent_id, role, prompt, expected)
 
     def exchange(event):
