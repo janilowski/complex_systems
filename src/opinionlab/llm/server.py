@@ -62,6 +62,6 @@ def serve(args):
         storage.write_json(args.runtime, runtime)
     except FileExistsError:
         if storage.read_json(args.runtime, Runtime) != runtime:
-            raise ValueError(f"Server settings differ from {args.runtime}") from None
+            raise ValueError(f"Server settings differ from {args.runtime}\nExpected: {storage.read_json(args.runtime, Runtime)}\nGot: {runtime}") from None
 
     return subprocess.run(command).returncode

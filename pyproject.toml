@@ -18,5 +18,12 @@ build-backend = "uv_build"
 module-name = "opinionlab"
 
 [dependency-groups]
+classifier = [
+    "torch>=2.6",
+    "transformers>=4.57,<5",
+]
+dev = [
+    "ruff>=0.17.6",
+]
 llm = ["httpx==0.28.1", "langchain==1.5.2", "langchain-core==1.8.4", "langsmith==0.16.0"]
 plot = ["matplotlib>=3.11.2"]

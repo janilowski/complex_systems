@@ -227,6 +227,29 @@ uwzględnia zmianę nawet o 0,01 oraz przejścia między brakiem zdania a liczb�
    Po przerwaniu symulacji uruchom `rebuild` po zatrzymaniu procesu.
    Odzyskiwanie usuwa niedokończoną ostatnią linię dziennika.
 
+Archiwizacja runu:
+
+```sh
+mkdir -p results/your_folder
+tar -czf results/your_folder/run_archive.tar.gz -C runs ID_Z_WYJŚCIA_CLI
+```
+
+### Klasyfikacja reakcji
+
+Klasyfikator `facebook/bart-large-mnli` ocenia teksty reakcji względem tezy
+z `scenario.json`. Wynik to prawdopodobieństwo poparcia minus prawdopodobieństwo
+sprzeciwu, zaokrąglone do 0,01 w skali od −1 do +1. Pierwsze uruchomienie pobiera
+model. Wyniki trafiają do `classified_stances.json` w katalogu przebiegu.
+Wykres korzysta z ostatniej reakcji agenta zarejestrowanej w danej obserwacji.
+Przed pierwszą reakcją wykres nie pokazuje wartości dla danego agenta.
+
+```sh
+run_dir=runs/ID_Z_WYJŚCIA_CLI
+uv run --locked --group classifier python -m opinionlab.analysis.classifier "$run_dir"
+uv run --locked --group plot python -m opinionlab.analysis.plots \
+  "$run_dir" "$run_dir/trajectories-classified.png" --stance-source classified
+```
+
 ### Zweryfikowany przebieg
 
 Qwen3.5 9B Q4_K_M z lokalnego magazynu Ollamy, llama.cpp `b12631`, Apple M1
