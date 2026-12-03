@@ -1,0 +1,7 @@
+{
+  "model": "gpt-6-luna",
+  "ledger": "runs/openai-1000/luna/budget.sqlite",
+  "prior_limit_usd": 10,
+  "updated_limit_usd": 16,
+  "updated_at": "2026-12-03T13:37:47.979545+00:00"
+}

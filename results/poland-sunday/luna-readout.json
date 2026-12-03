@@ -1,0 +1,51 @@
+{
+  "run_id": "de5e80d9c560427caa86097d7c9faaa7",
+  "agents": 20,
+  "committed_contacts": 100,
+  "scheduled_contacts": 1000,
+  "survey": {
+    "support": 12,
+    "undecided": 1,
+    "oppose": 7
+  },
+  "initial": {
+    "support": 13,
+    "oppose": 7
+  },
+  "final": {
+    "support": 13,
+    "oppose": 7
+  },
+  "confusion_human_rows_model_columns": {
+    "support": {
+      "support": 7,
+      "oppose": 5,
+      "neutral": 0,
+      "undecided": 0
+    },
+    "oppose": {
+      "support": 5,
+      "oppose": 2,
+      "neutral": 0,
+      "undecided": 0
+    },
+    "neutral": {
+      "support": 0,
+      "oppose": 0,
+      "neutral": 0,
+      "undecided": 0
+    },
+    "undecided": {
+      "support": 1,
+      "oppose": 0,
+      "neutral": 0,
+      "undecided": 0
+    }
+  },
+  "initial_matches": 9,
+  "majority_baseline_matches": 12,
+  "score_changes": 0,
+  "direction_changes": 0,
+  "changed_agents": 0,
+  "net_changed_agents": 0
+}

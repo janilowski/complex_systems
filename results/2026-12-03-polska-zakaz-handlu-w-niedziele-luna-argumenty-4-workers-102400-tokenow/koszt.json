@@ -1,0 +1,16 @@
+{
+  "status": "failed",
+  "committed_contacts": 530,
+  "wall_seconds": 2848.053805,
+  "attempt_count": 1093,
+  "retries": 5,
+  "failed_attempts": 6,
+  "input_tokens": 5059664,
+  "output_tokens": 519402,
+  "token_counts_complete": false,
+  "accounted_usage_usd": 0.89046075,
+  "model_ledger_total_usd": 3.136048815,
+  "calls_above_old_limit": 133,
+  "calls_at_new_limit": 0,
+  "max_output_tokens_used": 2591
+}
