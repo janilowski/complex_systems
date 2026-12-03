@@ -1,0 +1,131 @@
+{
+  "shared_contacts": 100,
+  "agents_with_different_initial_score": 15,
+  "agents_with_different_initial_direction": 4,
+  "baseline": {
+    "run_id": "d1b8d26556b2405dabbbd013d93367df",
+    "status": "failed",
+    "initial_directions": {
+      "support": 13,
+      "oppose": 7
+    },
+    "initial_survey_matches": 11,
+    "shared": {
+      "contacts": 100,
+      "opposing_contacts": 54,
+      "score_changes": 52,
+      "direction_changes": 0,
+      "changed_agents": 17,
+      "movement_on_changed_contacts": {
+        "toward": 46,
+        "away": 6
+      },
+      "ending_directions": {
+        "support": 13,
+        "oppose": 7
+      },
+      "speech": {
+        "utterance": {
+          "unique_whole_messages": 100,
+          "median_words": 36.0,
+          "messages_repeating_own_sentence": 0
+        },
+        "reaction": {
+          "unique_whole_messages": 100,
+          "median_words": 37.0,
+          "messages_repeating_own_sentence": 0
+        }
+      }
+    },
+    "all_committed": {
+      "contacts": 262,
+      "opposing_contacts": 139,
+      "score_changes": 97,
+      "direction_changes": 0,
+      "changed_agents": 18,
+      "movement_on_changed_contacts": {
+        "toward": 83,
+        "away": 14
+      },
+      "ending_directions": {
+        "support": 13,
+        "oppose": 7
+      },
+      "speech": {
+        "utterance": {
+          "unique_whole_messages": 262,
+          "median_words": 36.0,
+          "messages_repeating_own_sentence": 0
+        },
+        "reaction": {
+          "unique_whole_messages": 262,
+          "median_words": 38.0,
+          "messages_repeating_own_sentence": 0
+        }
+      }
+    }
+  },
+  "experiment": {
+    "run_id": "b5a0410e094444adaedc2ed31ea9b2a1",
+    "status": "failed",
+    "initial_directions": {
+      "support": 15,
+      "oppose": 5
+    },
+    "initial_survey_matches": 9,
+    "shared": {
+      "contacts": 100,
+      "opposing_contacts": 37,
+      "score_changes": 43,
+      "direction_changes": 0,
+      "changed_agents": 14,
+      "movement_on_changed_contacts": {
+        "toward": 34,
+        "away": 9
+      },
+      "ending_directions": {
+        "support": 15,
+        "oppose": 5
+      },
+      "speech": {
+        "utterance": {
+          "unique_whole_messages": 100,
+          "median_words": 36.0,
+          "messages_repeating_own_sentence": 0
+        },
+        "reaction": {
+          "unique_whole_messages": 100,
+          "median_words": 37.0,
+          "messages_repeating_own_sentence": 0
+        }
+      }
+    },
+    "all_committed": {
+      "contacts": 530,
+      "opposing_contacts": 211,
+      "score_changes": 126,
+      "direction_changes": 2,
+      "changed_agents": 19,
+      "movement_on_changed_contacts": {
+        "toward": 101,
+        "away": 25
+      },
+      "ending_directions": {
+        "support": 13,
+        "oppose": 7
+      },
+      "speech": {
+        "utterance": {
+          "unique_whole_messages": 530,
+          "median_words": 37.0,
+          "messages_repeating_own_sentence": 0
+        },
+        "reaction": {
+          "unique_whole_messages": 530,
+          "median_words": 38.0,
+          "messages_repeating_own_sentence": 0
+        }
+      }
+    }
+  }
+}
