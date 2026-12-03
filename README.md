@@ -166,6 +166,15 @@ jego siły. Każdy agent musi w tym czasie być słuchaczem. Jeśli nadal są zw
 i przeciwnicy, muszą też odbyć się rozmowy między nimi w obu kierunkach.
 Manifest zapisuje numer ostatniej rundy w `stopped_after_sweep`, gdy przebieg kończy się wcześniej.
 
+### Rozmowa przez argumenty
+
+`--prompts prompts/arguments --unique-sentences` prosi nadawcę o uzasadnienie
+jednego konkretnego skutku, a słuchacza o ocenę argumentu z perspektywy własnej
+sytuacji. Nadawca przekazuje ocenę liczbową prywatnie. Wykonawca sprawdza,
+czy agent powtórzył całe zdanie w bieżącej wypowiedzi lub którejkolwiek swojej
+wcześniejszej rozmowie, również w drugiej roli. Powtórzenie zużywa jedną
+z trzech prób odpowiedzi. Parafrazy są dozwolone.
+
 ### Ślepy start
 
 Dodaj `--blind-start` do `openai` lub `run`. Przed pierwszą rozmową każdy agent

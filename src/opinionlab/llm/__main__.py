@@ -132,6 +132,7 @@ def run(args, client, runtime):
         implementation_version="1", parameters={
             **parameters,
             "blind_start": blind_start,
+            "unique_sentences": getattr(args, "unique_sentences", False),
             "stop_after_unchanged": args.stop_after_unchanged,
             "memory_type": "cumulative", "memory_policy": "all_committed_exchanges",
             "max_events": max(1, len(scenario.schedule)), "include_own_messages": True,
@@ -210,6 +211,8 @@ def main():
         command.add_argument("--repetition", type=int, default=0)
         command.add_argument("--blind-start", action="store_true",
                              help="elicit each agent's own score (hundredths or undecided) before any contact")
+        command.add_argument("--unique-sentences", action="store_true",
+                             help="retry public replies that repeat one of the agent's own sentences")
         command.add_argument("--stop-after-unchanged", type=int, metavar="N",
                              help="stop after N unchanged exchanges covering all listeners and both opposing directions")
     execute.add_argument("runtime", type=Path)

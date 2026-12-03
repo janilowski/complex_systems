@@ -193,6 +193,7 @@ class LLMParameters(StrictModel):
     top_p: float | None = Field(default=None, gt=0, le=1)
     max_output_tokens: int | None = Field(default=None, gt=0)
     reasoning_effort: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    service_tier: Literal["default"] | None = Field(default=None, exclude_if=lambda value: value is None)
     frequency_penalty: float | None = None
     memory_type: Literal["cumulative", "reflective"]
     memory_policy: str
@@ -201,6 +202,7 @@ class LLMParameters(StrictModel):
     persona_condition: str
     stop_after_unchanged: int | None = Field(default=None, gt=0, strict=True, exclude_if=lambda value: value is None)
     blind_start: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
+    unique_sentences: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
 
 
 class ModelConfig(StrictModel):

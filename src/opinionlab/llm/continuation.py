@@ -23,7 +23,7 @@ from opinionlab import schemas, storage
 from opinionlab.analysis.review import review_sample
 
 from .__main__ import git_commit, package_versions, save_cost
-from .agent import ASSIGNED_PROMPTS, BLIND_PROMPTS, load_prompts, prompt_hashes
+from .agent import ASSIGNED_PROMPTS, BLIND_PROMPTS, prompt_hashes
 from .backend import ActionError, OpenAIChat, generate, probe
 from .budget import NANODOLLARS, OpenAIBudget
 from .schemas import Message, OpenAIRuntime, RunCost, RunDetails
@@ -99,9 +99,9 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
             or details.schedule_hash != storage.content_hash({"schedule": [e.model_dump() for e in scenario.schedule]})):
         raise ValueError("Original graph or schedule mismatch")
     blind_start = parameters.get("blind_start", False)
-    prompts = load_prompts(Path("prompts/llm"), BLIND_PROMPTS if blind_start else ASSIGNED_PROMPTS)
-    if (prompt_hashes(prompts) != old.prompt_hashes or any(
-            (source / f"prompt-{name}.txt").read_text(encoding="utf-8") != text for name, text in prompts.items())):
+    prompts = {name: (source / f"prompt-{name}.txt").read_text(encoding="utf-8")
+               for name in (BLIND_PROMPTS if blind_start else ASSIGNED_PROMPTS)}
+    if prompt_hashes(prompts) != old.prompt_hashes:
         raise ValueError("Original prompts differ")
 
     if (source / "failed_initial.json").exists():
@@ -156,9 +156,9 @@ def resume(source: Path, output: Path, planned_scenario: Path, client: httpx.Cli
             groups = groupby(_read_attempts(file), key=lambda c: (c.event_id, c.agent_id, c.call_purpose))
             totals = Counter()
 
-            def reply(event_id, agent_id, role, prompt, expected=None):
+            def reply(event_id, agent_id, role, prompt, expected=None, previous_sentences=None):
                 nonlocal live, revision
-                args = manifest, scenario.seeds.llm, event_id, agent_id, role, prompt, expected
+                args = manifest, scenario.seeds.llm, event_id, agent_id, role, prompt, expected, previous_sentences
                 if live is not None:
                     return generate(live, segment, *args)
                 key, records = next(groups, (None, ()))

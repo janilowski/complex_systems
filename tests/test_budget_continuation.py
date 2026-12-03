@@ -51,9 +51,9 @@ class BudgetContinuationTests(unittest.TestCase):
                       "prompt_tokens_details": {"cache_write_tokens": 0, "cached_tokens": 0}},
         })
 
-    def start(self, name, limit, window=None, **options):
+    def start(self, name, limit, window=None, prompts=Path("prompts/llm"), **options):
         folder = self.root / name
-        args = SimpleNamespace(scenario=self.scenario, runs=folder, prompts=Path("prompts/llm"),
+        args = SimpleNamespace(scenario=self.scenario, runs=folder, prompts=prompts,
                                repetition=0, reasoning_effort="low", budget_usd=limit, stop_after_unchanged=window,
                                budget_ledger=folder / "budget.sqlite", **options)
         # Reproduce the original runner's full-window reservation at a mid-sweep stop.
@@ -101,6 +101,17 @@ class BudgetContinuationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ledger"):
             resume(stopped, self.root / "duplicate", self.scenario, self.client)
         self.assertEqual(self.requests, expected)
+
+    def test_resume_uses_frozen_argument_prompts(self):
+        options = {"prompts": Path("prompts/arguments"), "blind_start": True, "unique_sentences": True}
+        full = self.start("full", "10", **options)
+        expected = self.requests.copy()
+        self.requests.clear()
+        stopped = self.start("stopped", "4.637", **options)
+        result = self.root / "continued"
+        resume(stopped, result, self.scenario, self.client)
+        self.assertEqual(self.requests, expected)
+        self.assertEqual((result / "prompt-listener.txt").read_bytes(), (full / "prompt-listener.txt").read_bytes())
 
     def test_invalid_frozen_artifacts_fail_before_any_new_call(self):
         stopped = self.start("stopped", "4.637")
