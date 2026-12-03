@@ -1,0 +1,133 @@
+{
+  "topic": {
+    "topic_id": "coal",
+    "statement": "Jest listopad 2015 r. Czy w perspektywie najbliższych 20–30 lat Polska powinna stopniowo odchodzić od energetyki opartej na węglu i rozwijać inne sposoby wytwarzania energii, czy pozostać przede wszystkim przy krajowym węglu kamiennym?",
+    "language": "pl",
+    "topic_type": "normative",
+    "positive_pole": "stopniowe odejście od węgla na rzecz innych sposobów wytwarzania energii",
+    "negative_pole": "oparcie energetyki przede wszystkim na krajowym węglu kamiennym",
+    "framing_id": "cbos-306"
+  },
+  "agents": [
+    {
+      "agent_id": 0,
+      "persona_id": "coal-1",
+      "persona_text": "Mężczyzna w wieku 18–34 lat. Mieszkasz na wsi. Pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 1,
+      "persona_id": "coal-2",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Energetyka oparta przede wszystkim na krajowym węglu kamiennym"
+    },
+    {
+      "agent_id": 2,
+      "persona_id": "coal-3",
+      "persona_text": "Mężczyzna. Deklarujesz głos na KORWiN w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Energetyka oparta przede wszystkim na krajowym węglu kamiennym"
+    },
+    {
+      "agent_id": 3,
+      "persona_id": "coal-4",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Obecnie nie pracujesz zarobkowo. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Energetyka oparta przede wszystkim na krajowym węglu kamiennym"
+    },
+    {
+      "agent_id": 4,
+      "persona_id": "coal-5",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz na wsi. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 5,
+      "persona_id": "coal-6",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 6,
+      "persona_id": "coal-7",
+      "persona_text": "Kobieta w wieku 35–54 lat. Deklarujesz głos na Kukiz’15 w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Energetyka oparta przede wszystkim na krajowym węglu kamiennym"
+    },
+    {
+      "agent_id": 7,
+      "persona_id": "coal-8",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 8,
+      "persona_id": "coal-9",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 9,
+      "persona_id": "coal-10",
+      "persona_text": "Mężczyzna w wieku co najmniej 55 lat. Mieszkasz na wsi. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Energetyka oparta przede wszystkim na krajowym węglu kamiennym"
+    },
+    {
+      "agent_id": 10,
+      "persona_id": "coal-11",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 11,
+      "persona_id": "coal-12",
+      "persona_text": "Kobieta w wieku 18–34 lat. Mieszkasz na wsi. Obecnie nie pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Trudno powiedzieć"
+    },
+    {
+      "agent_id": 12,
+      "persona_id": "coal-13",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście liczącym co najmniej 100 tys. mieszkańców. Obecnie nie pracujesz zarobkowo. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 13,
+      "persona_id": "coal-14",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Obecnie nie pracujesz zarobkowo. Deklarujesz głos na Platformę Obywatelską w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 14,
+      "persona_id": "coal-15",
+      "persona_text": "Kobieta w wieku 35–54 lat. Deklarujesz głos na Nowoczesną w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 15,
+      "persona_id": "coal-16",
+      "persona_text": "Mężczyzna w wieku 35–54 lat. Mieszkasz w mieście poniżej 100 tys. mieszkańców. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Energetyka oparta przede wszystkim na krajowym węglu kamiennym"
+    },
+    {
+      "agent_id": 16,
+      "persona_id": "coal-17",
+      "persona_text": "Kobieta w wieku co najmniej 55 lat. Mieszkasz na wsi. Masz wykształcenie co najwyżej gimnazjalne. Obecnie nie pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 17,
+      "persona_id": "coal-18",
+      "persona_text": "Mężczyzna w wieku 18–34 lat. Mieszkasz na wsi. Pracujesz zarobkowo. Deklarujesz brak udziału w wyborach parlamentarnych w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    },
+    {
+      "agent_id": 18,
+      "persona_id": "coal-19",
+      "persona_text": "Kobieta. Masz wykształcenie średnie lub policealne. Deklarujesz głos na Partię Razem w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Trudno powiedzieć"
+    },
+    {
+      "agent_id": 19,
+      "persona_id": "coal-20",
+      "persona_text": "Mężczyzna w wieku 18–34 lat. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2015 r.",
+      "survey_answer": "Stopniowe odchodzenie od energetyki opartej na węglu i rozwijanie innych sposobów produkcji energii"
+    }
+  ]
+}

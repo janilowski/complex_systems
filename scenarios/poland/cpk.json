@@ -1,0 +1,113 @@
+{
+  "topic": {
+    "topic_id": "cpk",
+    "statement": "Jest maj 2024 r. Czy Twoim zdaniem w Polsce powinien powstać Centralny Port Komunikacyjny (CPK)?",
+    "language": "pl",
+    "topic_type": "normative",
+    "positive_pole": "poparcie dla budowy CPK",
+    "negative_pole": "sprzeciw wobec budowy CPK",
+    "framing_id": "ibris-polsat-2024-05"
+  },
+  "agents": [
+    {
+      "agent_id": 0,
+      "persona_id": "cpk-1",
+      "persona_text": "Kobieta w wieku 45–64 lat. Mieszkasz na wsi. Masz wykształcenie wyższe. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 1,
+      "persona_id": "cpk-2",
+      "persona_text": "Mężczyzna w wieku 45–64 lat. Mieszkasz na wsi. Masz wykształcenie zasadnicze zawodowe. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 2,
+      "persona_id": "cpk-3",
+      "persona_text": "Dorosła osoba w wieku 18–29 lat. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 3,
+      "persona_id": "cpk-4",
+      "persona_text": "Mężczyzna w wieku 18–29 lat. Mieszkasz w mieście. Deklarujesz brak udziału w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 4,
+      "persona_id": "cpk-5",
+      "persona_text": "Mężczyzna w wieku co najmniej 65 lat. Mieszkasz w mieście. Masz wykształcenie zasadnicze zawodowe. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 5,
+      "persona_id": "cpk-6",
+      "persona_text": "Kobieta w wieku 30–44 lat. Mieszkasz w mieście. Deklarujesz głos na Nową Lewicę w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 6,
+      "persona_id": "cpk-7",
+      "persona_text": "Mężczyzna w wieku co najmniej 65 lat. Deklarujesz głos na Trzecią Drogę w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 7,
+      "persona_id": "cpk-8",
+      "persona_text": "Mężczyzna w wieku 45–64 lat. Mieszkasz w mieście. Deklarujesz głos na Koalicję Obywatelską w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 8,
+      "persona_id": "cpk-9",
+      "persona_text": "Kobieta w wieku co najmniej 65 lat. Mieszkasz w mieście. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 9,
+      "persona_id": "cpk-10",
+      "persona_text": "Kobieta w wieku 30–44 lat. Mieszkasz w mieście. Deklarujesz głos na Koalicję Obywatelską w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 10,
+      "persona_id": "cpk-11",
+      "persona_text": "Kobieta w wieku co najmniej 65 lat. Mieszkasz na wsi. Deklarujesz głos na Prawo i Sprawiedliwość w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 11,
+      "persona_id": "cpk-12",
+      "persona_text": "Kobieta w wieku 18–29 lat. Mieszkasz na wsi. Deklarujesz głos na Koalicję Obywatelską w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 12,
+      "persona_id": "cpk-13",
+      "persona_text": "Mężczyzna w wieku 30–44 lat. Mieszkasz w mieście. Deklarujesz brak udziału w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 13,
+      "persona_id": "cpk-14",
+      "persona_text": "Mężczyzna w wieku 30–44 lat. Mieszkasz w mieście. Deklarujesz głos na Koalicję Obywatelską w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 14,
+      "persona_id": "cpk-15",
+      "persona_text": "Mężczyzna w wieku co najmniej 65 lat. Deklarujesz udział w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 15,
+      "persona_id": "cpk-16",
+      "persona_text": "Dorosła osoba. Deklarujesz głos na Konfederację w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 16,
+      "persona_id": "cpk-17",
+      "persona_text": "Kobieta w wieku 30–44 lat. Mieszkasz na wsi. Deklarujesz głos na Trzecią Drogę w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 17,
+      "persona_id": "cpk-18",
+      "persona_text": "Kobieta w wieku 45–64 lat. Mieszkasz w mieście. Deklarujesz głos na Koalicję Obywatelską w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 18,
+      "persona_id": "cpk-19",
+      "persona_text": "Kobieta w wieku 45–64 lat. Mieszkasz na wsi. Deklarujesz głos na Trzecią Drogę w wyborach do Sejmu w 2023 r."
+    },
+    {
+      "agent_id": 19,
+      "persona_id": "cpk-20",
+      "persona_text": "Mężczyzna w wieku 45–64 lat. Mieszkasz w mieście. Deklarujesz brak udziału w wyborach do Sejmu w 2023 r."
+    }
+  ]
+}

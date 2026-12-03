@@ -1,0 +1,113 @@
+{
+  "topic": {
+    "topic_id": "conscription",
+    "statement": "Jest przełom czerwca i lipca 2022 r. W Polsce służba w czasie pokoju jest dobrowolna. W razie zagrożenia wojną przepisy przewidują możliwość obowiązkowego powołania. Czy należy przywrócić powszechny pobór do zasadniczej służby wojskowej w czasie pokoju i powoływać do wojska wszystkich zdolnych do takiej służby?",
+    "language": "pl",
+    "topic_type": "normative",
+    "positive_pole": "poparcie dla przywrócenia powszechnego poboru w czasie pokoju",
+    "negative_pole": "sprzeciw wobec przywrócenia powszechnego poboru w czasie pokoju",
+    "framing_id": "cbos-103-2022"
+  },
+  "agents": [
+    {
+      "agent_id": 0,
+      "persona_id": "conscription-1",
+      "persona_text": "Mężczyzna w wieku 45–54 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 1,
+      "persona_id": "conscription-2",
+      "persona_text": "Mężczyzna w wieku 55–64 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 2,
+      "persona_id": "conscription-3",
+      "persona_text": "Kobieta w wieku 45–54 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 3,
+      "persona_id": "conscription-4",
+      "persona_text": "Kobieta w wieku 18–24 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 4,
+      "persona_id": "conscription-5",
+      "persona_text": "Mężczyzna w wieku co najmniej 65 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 5,
+      "persona_id": "conscription-6",
+      "persona_text": "Mężczyzna w wieku 45–54 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 6,
+      "persona_id": "conscription-7",
+      "persona_text": "Mężczyzna w wieku co najmniej 65 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 7,
+      "persona_id": "conscription-8",
+      "persona_text": "Mężczyzna w wieku 35–44 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 8,
+      "persona_id": "conscription-9",
+      "persona_text": "Mężczyzna w wieku 55–64 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 9,
+      "persona_id": "conscription-10",
+      "persona_text": "Kobieta w wieku 25–34 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 10,
+      "persona_id": "conscription-11",
+      "persona_text": "Kobieta w wieku 55–64 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 11,
+      "persona_id": "conscription-12",
+      "persona_text": "Kobieta w wieku 25–34 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 12,
+      "persona_id": "conscription-13",
+      "persona_text": "Kobieta w wieku 18–24 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 13,
+      "persona_id": "conscription-14",
+      "persona_text": "Mężczyzna w wieku 35–44 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 14,
+      "persona_id": "conscription-15",
+      "persona_text": "Kobieta w wieku co najmniej 65 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 15,
+      "persona_id": "conscription-16",
+      "persona_text": "Kobieta w wieku 35–44 lat. Mieszkasz na wsi."
+    },
+    {
+      "agent_id": 16,
+      "persona_id": "conscription-17",
+      "persona_text": "Mężczyzna w wieku co najmniej 65 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 17,
+      "persona_id": "conscription-18",
+      "persona_text": "Kobieta w wieku 35–44 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 18,
+      "persona_id": "conscription-19",
+      "persona_text": "Kobieta w wieku co najmniej 65 lat. Mieszkasz w mieście."
+    },
+    {
+      "agent_id": 19,
+      "persona_id": "conscription-20",
+      "persona_text": "Mężczyzna w wieku 25–34 lat. Mieszkasz w mieście."
+    }
+  ]
+}
